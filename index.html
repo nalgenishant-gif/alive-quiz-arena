@@ -1,1 +1,23 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>Alive Quiz Arena</title><link rel="manifest" href="./manifest.json"><link rel="stylesheet" href="./styles.css"></head><body><main class="shell"><header class="brand"><div class="logo">A</div><div><b>ALIVE QUIZ ARENA</b><small>LEARN • PRACTISE • COMPETE</small></div></header><section id="loginView" class="panel"><p class="eyebrow">STUDENT PORTAL</p><h1>Welcome back.</h1><p class="muted">Sign in with the Student ID provided by Alive Institute.</p><form id="loginForm"><label for="studentId">Student ID</label><input id="studentId" autocomplete="username" placeholder="e.g. ALV12001" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter password" required><button type="submit">Login <span>→</span></button><p id="loginMessage" class="message" role="status"></p></form><p class="tiny">Forgot your password? Contact your teacher.</p></section><section id="homeView" class="hidden"><div class="welcome"><div><p class="eyebrow">YOUR LEARNING SPACE</p><h1 id="welcomeTitle">Hello, Student</h1><p class="muted">Your assigned class is shown below.</p></div><button id="logoutBtn" class="secondary">Log out</button></div><div class="class-grid"><button class="class-card" data-class="10"><span>CLASS</span><strong>10</strong><small>Practice & quizzes</small></button><button class="class-card" data-class="11"><span>CLASS</span><strong>11</strong><small>Practice & quizzes</small></button><button class="class-card" data-class="12"><span>CLASS</span><strong>12</strong><small>Practice & quizzes</small></button></div><p id="classMessage" class="message"></p><div class="panel note"><b>Coming next</b><p class="muted">Daily challenges, chapter practice, mock tests, instant explanations and class-wise leaderboards.</p></div></section><footer>ALIVE INSTITUTE <span>•</span> QUIZ ARENA</footer></main><script type="module" src="./app.js"></script></body></html>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220"><title>Alive Quiz Arena</title>
+<link rel="manifest" href="./manifest.json"><link rel="stylesheet" href="./styles.css">
+</head><body><main class="shell">
+<header class="brand"><div class="logo">A</div><div><b>ALIVE QUIZ ARENA</b><small>LEARN • PRACTISE • COMPETE</small></div></header>
+<section id="authView" class="panel">
+<p class="eyebrow">STUDENT PORTAL</p><h1 id="formTitle">Welcome back.</h1>
+<p class="muted" id="formSubtitle">Sign in with your Student ID.</p>
+<div class="switch"><button id="loginTab" class="tab active" type="button">Login</button><button id="registerTab" class="tab" type="button">Create account</button></div>
+<form id="authForm">
+<div id="nameField" class="hidden"><label for="fullName">Full name</label><input id="fullName" autocomplete="name" placeholder="Enter your full name"></div>
+<label for="studentId">Student ID</label><input id="studentId" autocomplete="username" placeholder="e.g. ALIVE12001" required maxlength="24">
+<div id="classField" class="hidden"><label for="studentClass">Class</label><select id="studentClass"><option value="">Choose your class</option><option value="10">Class 10</option><option value="11">Class 11</option><option value="12">Class 12</option></select></div>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" required minlength="6">
+<div id="confirmField" class="hidden"><label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" placeholder="Re-enter password"></div>
+<button id="submitBtn" type="submit">Login <span>→</span></button><p id="authMessage" class="message" role="status"></p>
+</form><p class="tiny" id="helpText">Forgot your password? Contact your teacher.</p>
+</section>
+<section id="homeView" class="hidden"><div class="welcome"><div><p class="eyebrow">YOUR LEARNING SPACE</p><h1 id="welcomeTitle">Hello, Student</h1><p class="muted" id="studentMeta"></p></div><button id="logoutBtn" class="secondary">Log out</button></div>
+<div class="panel note"><b>Your class workspace</b><p class="muted">Daily challenges, chapter practice, timed tests, instant explanations and class-wise leaderboards will appear here.</p></div></section>
+<footer>ALIVE INSTITUTE <span>•</span> QUIZ ARENA</footer></main><script type="module" src="./app.js"></script></body></html>

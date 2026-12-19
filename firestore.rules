@@ -2,8 +2,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /students/{studentId} {
+      allow create: if request.auth != null
+        && request.auth.uid == studentId
+        && request.resource.data.keys().hasAll(['studentId','firstName','fullName','class','active','createdAt'])
+        && request.resource.data.keys().hasOnly(['studentId','firstName','fullName','class','active','createdAt'])
+        && request.resource.data.studentId is string
+        && request.resource.data.studentId.matches('^[A-Z0-9_-]{4,24}$')
+        && request.resource.data.firstName is string
+        && request.resource.data.fullName is string
+        && request.resource.data.class in ['10','11','12']
+        && request.resource.data.active == true;
       allow read: if request.auth != null && request.auth.uid == studentId;
-      allow write: if false;
+      allow update, delete: if false;
     }
     match /{document=**} {
       allow read, write: if false;

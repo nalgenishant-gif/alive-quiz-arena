@@ -24,7 +24,7 @@
 <div id="confirmField" class="hidden"><label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm password"></div>
 <button id="submitBtn" class="primary" type="submit">Login <span>→</span></button><p id="authMessage" class="message" role="status"></p><p id="helpText" class="muted small">Forgot your password? Contact your teacher.</p>
 </form></section>
-<section id="studentView" class="hidden"><div class="welcome"><div><p class="eyebrow">YOUR LEARNING SPACE</p><h1 id="studentWelcome">Hello, Student</h1><p id="studentMeta" class="muted"></p></div><button id="studentLogout" class="secondary">Log out</button></div><div class="panel"><h2>Your class workspace</h2><p class="muted">Published chapter practice for your class will appear here.</p><div id="studentQuestionBank" class="bank-list">Loading published chapters…</div></div><div id="studentPracticePanel" class="panel hidden"><div class="section-head"><h2>Chapter Practice</h2><button id="closeStudentPractice" class="secondary" type="button">Close</button></div><div id="studentPractice"></div></div></section>
+<section id="studentView" class="hidden"><div class="welcome"><div><p class="eyebrow">YOUR LEARNING SPACE</p><h1 id="studentWelcome">Hello, Student</h1><p id="studentMeta" class="muted"></p></div><button id="studentLogout" class="secondary">Log out</button></div><div class="panel performance-panel"><div class="section-head"><div><p class="eyebrow">YOUR PROGRESS</p><h2>My Performance</h2></div><button id="refreshPerformance" class="secondary" type="button">Refresh</button></div><div id="studentPerformanceContent" class="performance-content">Complete a test to start tracking your progress.</div></div><div class="panel"><h2>Your class workspace</h2><p class="muted">Published chapter practice for your class will appear here.</p><div id="studentQuestionBank" class="bank-list">Loading published chapters…</div></div><div id="studentPracticePanel" class="panel hidden"><div class="section-head"><h2>Chapter Practice</h2><button id="closeStudentPractice" class="secondary" type="button">Close</button></div><div id="studentPractice"></div></div></section>
 <section id="adminView" class="hidden"><div class="welcome"><div><p class="eyebrow">ADMIN CONTROL ROOM</p><h1>Welcome, Admin</h1><p id="adminMeta" class="muted"></p></div><button id="adminLogout" class="secondary">Log out</button></div>
 <div class="admin-grid"><div class="panel"><p class="eyebrow">QUESTION WORKSHOP</p><h2>AI Question Generator</h2><p class="muted small">Generate MCQs with explanations using Gemini. Review before saving.</p>
 <form id="generatorForm"><label for="className">Class</label><select id="className"><option value="10">Class 10</option><option value="11">Class 11</option><option value="12" selected>Class 12</option></select>
@@ -33,6 +33,11 @@
 <label for="count">Number of questions</label><select id="count"><option value="20">20 questions</option><option value="50">50 questions</option><option value="100">100 questions</option></select>
 <button id="generateBtn" class="primary" type="submit">Generate questions ✦</button><p id="generatorMessage" class="message" role="status"></p></form></div>
 <div class="panel"><p class="eyebrow">SAVED CONTENT</p><h2>Question Bank</h2><p class="muted small">Saved sets are drafts. Select View questions to inspect them.</p><div id="questionBankList" class="bank-list"><p class="muted">Loading question bank…</p></div><button id="refreshBank" class="secondary" type="button">Refresh question bank</button></div></div>
+
+<div class="panel performance-panel admin-performance-panel">
+  <div class="section-head"><div><p class="eyebrow">ACADEMIC OVERVIEW • 2026–27</p><h2>Student Performance</h2></div><button id="refreshAdminPerformance" class="secondary" type="button">Refresh</button></div>
+  <div id="adminPerformanceContent" class="performance-content">Loading performance data…</div>
+</div>
 
 <div class="panel bulk-panel">
   <p class="eyebrow">BULK QUESTION UPLOAD</p>

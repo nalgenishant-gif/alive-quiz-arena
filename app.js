@@ -11,7 +11,7 @@ function setMode(next){mode=next;const r=mode==="register";$("#formTitle").textC
 $("#loginTab").addEventListener("click",()=>setMode("login"));$("#registerTab").addEventListener("click",()=>setMode("register"));
 const studentEmail=id=>`${id.toLowerCase()}@students.alivequizarena.com`;
 function showOnly(id){["#authView","#studentView","#adminView"].forEach(x=>$(x).classList.add("hidden"));$(id).classList.remove("hidden");}
-onAuthStateChanged(auth,async user=>{if(!user){showOnly("#authView");return;}if(user.uid===ADMIN_UID){showOnly("#adminView");$("#adminMeta").textContent=`Administrator • ${user.uid}`;await loadQuestionBank();return;}try{const snap=await getDoc(doc(db,"students",user.uid));if(!snap.exists()){await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Student profile not found. Please register again or contact support.";return;}const s=snap.data();$("#studentWelcome").textContent=`Hello, ${s.firstName||"Student"}`;$("#studentMeta").textContent=`Student ID: ${s.studentId||"—"} • Class ${s.class}`;showOnly("#studentView");await loadStudentQuestionSets(String(s.class));}catch(e){console.error(e);await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Could not load your profile. Please try again.";}});
+onAuthStateChanged(auth,async user=>{if(!user){showOnly("#authView");return;}if(user.uid===ADMIN_UID){showOnly("#adminView");$("#adminMeta").textContent=`Administrator • ${user.uid}`;await Promise.all([loadQuestionBank(),loadAdminPerformance()]);return;}try{const snap=await getDoc(doc(db,"students",user.uid));if(!snap.exists()){await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Student profile not found. Please register again or contact support.";return;}const s=snap.data();$("#studentWelcome").textContent=`Hello, ${s.firstName||"Student"}`;$("#studentMeta").textContent=`Student ID: ${s.studentId||"—"} • Class ${s.class}`;showOnly("#studentView");await loadStudentQuestionSets(String(s.class));await loadStudentPerformance();}catch(e){console.error(e);await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Could not load your profile. Please try again.";}});
 
 $("#authForm").addEventListener("submit",async e=>{e.preventDefault();const id=$("#studentId").value.trim().toUpperCase(),password=$("#password").value;if(!/^[A-Z0-9_-]{4,24}$/.test(id)){$("#authMessage").textContent="Student ID must be 4–24 characters: letters, numbers, _ or -.";return;}$("#submitBtn").disabled=true;$("#authMessage").textContent=mode==="register"?"Creating account…":"Signing in…";try{if(mode==="register"){const name=$("#fullName").value.trim(),cls=$("#studentClass").value;if(name.length<2)throw new Error("Enter your full name.");if(password!==$("#confirmPassword").value)throw new Error("Passwords do not match.");const c=await createUserWithEmailAndPassword(auth,studentEmail(id),password);await setDoc(doc(db,"students",c.user.uid),{studentId:id,firstName:name.split(/\s+/)[0],fullName:name,class:cls,active:true,createdAt:serverTimestamp()});}else await signInWithEmailAndPassword(auth,studentEmail(id),password);}catch(error){const code=error.code||"";$("#authMessage").textContent=code==="auth/email-already-in-use"?"This Student ID is already registered. Please log in instead.":code==="auth/invalid-credential"?"Incorrect Student ID or password.":error.message||"Could not complete registration.";}finally{$("#submitBtn").disabled=false;}});
 
@@ -77,7 +77,7 @@ async function loadStudentQuestionSets(className){
       const info=document.createElement("div"),b=document.createElement("b"),small=document.createElement("small"),view=document.createElement("button");
       b.textContent=`${v.subject} • ${v.chapter}`;small.textContent=`${v.questions?.length||0} questions`;
       view.type="button";view.className="secondary";view.textContent="View questions";
-      view.addEventListener("click",()=>renderStudentPractice(v));
+      view.addEventListener("click",()=>renderStudentPractice(v,d.id));
       info.append(b,small);item.append(info,view);root.append(item);
     });
   }catch(e){console.error(e);root.textContent="Could not load published questions. Check Firestore rules and indexes.";}
@@ -92,7 +92,7 @@ function clearQuizTimers(){
   if(switchTimer){clearTimeout(switchTimer);switchTimer=null;}
 }
 
-function renderStudentPractice(set){
+function renderStudentPractice(set,questionSetId){
   clearQuizTimers();
   quizSubmitting=false;
   const root=$("#studentPractice");
@@ -101,7 +101,7 @@ function renderStudentPractice(set){
   if(!questions.length){root.textContent="No questions available in this set.";return;}
 
   activeQuiz={
-    set, questions, index:0, answers:Array(questions.length).fill(null),
+    set, questionSetId, questions, index:0, answers:Array(questions.length).fill(null),
     remaining:40, deadline:0, hiddenAt:0, finished:false
   };
 
@@ -223,26 +223,33 @@ function renderStudentPractice(set){
     const correct=activeQuiz.answers.reduce((n,a,i)=>n+(a===String(activeQuiz.questions[i].correctAnswer).toUpperCase()?1:0),0);
     const attempted=activeQuiz.answers.filter(a=>a!==null).length;
     const wrong=attempted-correct,skipped=total-attempted,percent=Math.round(correct/total*100);
+    const attemptId=crypto.randomUUID();
     root.innerHTML="";
-    const result=document.createElement("section");
-    result.className="quiz-result";
+    const result=document.createElement("section");result.className="quiz-result";
     const title=document.createElement("h2");title.textContent=reason==="focus-lost"?"Test submitted automatically":"Quiz completed!";
     const score=document.createElement("div");score.className="quiz-score";score.textContent=`${correct} / ${total}`;
     const pct=document.createElement("p");pct.className="quiz-percentage";pct.textContent=`Your score: ${percent}%`;
     const stats=document.createElement("div");stats.className="quiz-result-stats";
-    [[correct,"Correct","good"],[wrong,"Wrong","bad"],[skipped,"Skipped","neutral"]].forEach(([value,label,kind])=>{
-      const card=document.createElement("div");card.className=`quiz-stat ${kind}`;
-      const strong=document.createElement("b");strong.textContent=value;
-      const small=document.createElement("span");small.textContent=label;
-      card.append(strong,small);stats.append(card);
-    });
-    const note=document.createElement("p");note.className="muted small";
-    note.textContent=reason==="focus-lost"?"The quiz was submitted because the page remained hidden for more than 10 seconds.":"You have completed this question set.";
-    const close=document.createElement("button");close.type="button";close.className="primary";close.textContent="Back to chapters";
-    close.addEventListener("click",()=>{$("#studentPracticePanel").classList.add("hidden");$("#studentQuestionBank").scrollIntoView({behavior:"smooth",block:"start"});});
-    result.append(title,score,pct,stats,note,close);root.append(result);
+    [[correct,"Correct","good"],[wrong,"Wrong","bad"],[skipped,"Skipped","neutral"]].forEach(([value,label,kind])=>{const card=document.createElement("div");card.className=`quiz-stat ${kind}`;const strong=document.createElement("b");strong.textContent=value;const small=document.createElement("span");small.textContent=label;card.append(strong,small);stats.append(card);});
+    const note=document.createElement("p");note.className="muted small";note.textContent=reason==="focus-lost"?"The quiz was submitted because the page remained hidden for more than 10 seconds.":"You have completed this question set.";
+    const close=document.createElement("button");close.type="button";close.className="primary";close.textContent="Back to chapters";close.addEventListener("click",()=>{$("#studentPracticePanel").classList.add("hidden");$("#studentQuestionBank").scrollIntoView({behavior:"smooth",block:"start"});});
+    const saveStatus=document.createElement("p");saveStatus.className="muted small";saveStatus.textContent="Verifying and saving your result…";
+    const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Retry saving result";retry.hidden=true;
+    result.append(title,score,pct,stats,note,saveStatus,retry,close);root.append(result);
+    const saveResult=async()=>{
+      retry.disabled=true;retry.hidden=true;saveStatus.textContent="Verifying and saving your result…";saveStatus.className="muted small";
+      try{
+        if(!activeQuiz.questionSetId)throw new Error("Question set reference missing.");
+        const idToken=await auth.currentUser.getIdToken();
+        const response=await fetch(WORKER_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${idToken}`},body:JSON.stringify({action:"submit-result",questionSetId:activeQuiz.questionSetId,answers:activeQuiz.answers,reason,attemptId})});
+        const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Could not save verified result.");
+        const saved=data.result;score.textContent=`${saved.correct} / ${saved.total}`;pct.textContent=`Your score: ${saved.percent}%`;
+        [[saved.correct,"Correct","good"],[saved.wrong,"Wrong","bad"],[saved.skipped,"Skipped","neutral"]].forEach(([value,label,kind],i)=>{const card=stats.children[i];if(card){card.querySelector("b").textContent=value;card.className=`quiz-stat ${kind}`;}});
+        saveStatus.textContent="Result verified and saved successfully.";saveStatus.className="message success";loadStudentPerformance();
+      }catch(err){console.error(err);saveStatus.textContent=`Result could not be saved: ${err.message}`;saveStatus.className="message error";retry.hidden=false;retry.disabled=false;}
+    };
+    retry.addEventListener("click",saveResult);saveResult();
   }
-
   skip.addEventListener("click",()=>advanceQuestion(false));
   next.addEventListener("click",()=>advanceQuestion(false));
 
@@ -290,7 +297,49 @@ document.addEventListener("visibilitychange",()=>{
   }
 });
 
-$("#refreshBank").addEventListener("click",loadQuestionBank);
+
+async function callWorker(action){
+  const token=await auth.currentUser.getIdToken();
+  const response=await fetch(WORKER_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${token}`},body:JSON.stringify({action})});
+  const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Request failed.");return data;
+}
+async function loadAdminPerformance(){
+  const root=$("#adminPerformanceContent");if(!root)return;
+  root.textContent="Loading student performance…";
+  try{
+    const data=await callWorker("admin-performance"),attempts=data.attempts||[];
+    const students={};
+    attempts.forEach(a=>{const x=students[a.uid]||{name:a.fullName||a.studentId||"Student",studentId:a.studentId||"—",className:a.className||"—",tests:0,correct:0,total:0,last:""};x.tests++;x.correct+=Number(a.correct||0);x.total+=Number(a.total||0);if(String(a.completedAt||"")>x.last)x.last=a.completedAt||"";students[a.uid]=x;});
+    const rows=Object.values(students).sort((a,b)=>(b.total?b.correct/b.total:0)-(a.total?a.correct/a.total:0));
+    root.innerHTML="";
+    const stats=document.createElement("div");stats.className="performance-stats";
+    [[attempts.length,"Tests submitted"],[rows.length,"Active students"],[rows.length?Math.round(attempts.reduce((n,a)=>n+Number(a.correct||0),0)/Math.max(1,attempts.reduce((n,a)=>n+Number(a.total||0),0))*100)+"%":"0%","Overall accuracy"]].forEach(([v,l])=>{const c=document.createElement("div");c.className="performance-stat";const b=document.createElement("b");b.textContent=v;const label=document.createElement("span");label.textContent=l;c.append(b,label);stats.append(c);});
+    root.append(stats);
+    const heading=document.createElement("h3");heading.textContent="Student-wise summary";root.append(heading);
+    if(!rows.length){const empty=document.createElement("p");empty.className="muted small";empty.textContent="No completed tests have been recorded yet.";root.append(empty);return;}
+    rows.forEach(x=>{const line=document.createElement("p");line.className="performance-line";line.textContent=`${x.name} • ID ${x.studentId} • Class ${x.className} • ${x.tests} tests • ${x.total?Math.round(x.correct/x.total*100):0}% average`;root.append(line);});
+  }catch(e){root.textContent=`Admin performance unavailable: ${e.message}`;}
+}
+
+async function loadStudentPerformance(){
+  const root=$("#studentPerformanceContent");if(!root)return;
+  root.textContent="Loading your performance…";
+  try{
+    const [mine,board]=await Promise.all([callWorker("my-performance"),callWorker("leaderboard")]);
+    root.innerHTML="";
+    const stats=document.createElement("div");stats.className="performance-stats";
+    [[mine.attempts.length,"Tests completed"],[`${mine.averagePercent}%`,"Overall average"],[board.leaderboard.findIndex(x=>x.uid===auth.currentUser.uid)+1||"—","Global rank"]].forEach(([v,l])=>{const c=document.createElement("div");c.className="performance-stat";const b=document.createElement("b");b.textContent=v;const s=document.createElement("span");s.textContent=l;c.append(b,s);stats.append(c);});
+    root.append(stats);
+    const h=document.createElement("h3");h.textContent="Chapter-wise performance";root.append(h);
+    if(!mine.chapters.length){const p=document.createElement("p");p.className="muted small";p.textContent="Complete a test to see your chapter performance.";root.append(p);}
+    mine.chapters.forEach(x=>{const p=document.createElement("p");p.className="performance-line";p.textContent=`${x.chapter}: ${x.correct}/${x.total} (${x.percent}%) • ${x.tests} tests`;root.append(p);});
+    const lb=document.createElement("h3");lb.textContent="Global Leaderboard";root.append(lb);
+    if(!board.leaderboard.length){const p=document.createElement("p");p.className="muted small";p.textContent="Complete at least 3 tests to qualify for the leaderboard.";root.append(p);}
+    board.leaderboard.slice(0,20).forEach((x,i)=>{const p=document.createElement("p");p.className="performance-line";p.textContent=`${i+1}. ${x.fullName} • Class ${x.className} • ${x.percent}% • ${x.tests} tests`;root.append(p);});
+  }catch(e){root.textContent=`Performance data unavailable: ${e.message}`;}
+}
+
+$("#refreshBank").addEventListener("click",loadQuestionBank);$("#refreshPerformance")?.addEventListener("click",loadStudentPerformance);$("#refreshAdminPerformance")?.addEventListener("click",loadAdminPerformance);
 $("#closeSavedPreview").addEventListener("click",()=>$("#savedQuestionPanel").classList.add("hidden"));
 $("#closeStudentPractice").addEventListener("click",()=>$("#studentPracticePanel").classList.add("hidden"));
 

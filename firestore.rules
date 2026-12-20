@@ -19,7 +19,16 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /questionBank/{questionSetId} {
-      allow read, create, update, delete: if isAdmin();
+      allow read: if isAdmin() || (request.auth != null && resource.data.status == 'published');
+      allow create, update, delete: if isAdmin();
+    }
+    match /testAttempts/{attemptId} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    match /academicSessions/{sessionId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
     }
     match /{document=**} { allow read, write: if false; }
   }

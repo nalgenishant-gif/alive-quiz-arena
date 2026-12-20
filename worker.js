@@ -217,14 +217,68 @@ REQUIRED JSON FORMAT:
 
       if (!output) return reply({ error: "Empty AI response." }, 502);
 
-      const result = JSON.parse(output);
+      
+const result = JSON.parse(output);
 
-      if (
-        !Array.isArray(result.questions) ||
-        result.questions.length !== Number(count)
-      ) {
-        return reply({ error: "Unexpected question count from AI." }, 502);
-      }
+if (
+  !result ||
+  !Array.isArray(result.questions) ||
+  result.questions.length !== Number(count)
+) {
+  return reply({ error: "Unexpected question count from AI." }, 502);
+}
+
+// Validate every generated question
+const seenQuestions = new Set();
+
+for (let i = 0; i < result.questions.length; i++) {
+  const q = result.questions[i];
+
+  if (
+    !q ||
+    typeof q.question !== "string" ||
+    !q.question.trim() ||
+    !q.options ||
+    typeof q.options !== "object" ||
+    !["A", "B", "C", "D"].every(
+      key =>
+        typeof q.options[key] === "string" &&
+        q.options[key].trim().length > 0
+    ) ||
+    !["A", "B", "C", "D"].includes(q.correctAnswer) ||
+    typeof q.explanation !== "string" ||
+    !q.explanation.trim()
+  ) {
+    return reply({
+      error: `Question ${i + 1} failed quality validation.`
+    }, 502);
+  }
+
+  // Reject repeated options
+  const optionValues = Object.values(q.options)
+    .map(value => value.trim().toLowerCase());
+
+  if (new Set(optionValues).size !== 4) {
+    return reply({
+      error: `Question ${i + 1} has duplicate options.`
+    }, 502);
+  }
+
+  // Reject duplicate questions
+  const normalizedQuestion = q.question
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+  if (seenQuestions.has(normalizedQuestion)) {
+    return reply({
+      error: `Duplicate question detected at Q${i + 1}.`
+    }, 502);
+  }
+
+  seenQuestions.add(normalizedQuestion);
+}
+
 
       return reply({
         success: true,

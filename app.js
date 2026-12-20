@@ -1,7 +1,7 @@
 const firebaseConfig={apiKey:"AIzaSyDxfyavrnlJn64C9Aw5-rKQJD0gSrMucgc",authDomain:"alive-quiz-arena.firebaseapp.com",projectId:"alive-quiz-arena",storageBucket:"alive-quiz-arena.firebasestorage.app",messagingSenderId:"184397607793",appId:"1:184397607793:web:f74f94760fb71c890f7cd0",measurementId:"G-YMQW94W4P9"};
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,doc,getDoc,setDoc,collection,addDoc,getDocs,query,orderBy,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getFirestore,doc,getDoc,setDoc,collection,addDoc,getDocs,query,where,orderBy,serverTimestamp,updateDoc}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),$=s=>document.querySelector(s);
 const ADMIN_UID="jOe1eAWwjQfVgTHLBgT3GtMOd202";
 const WORKER_URL="https://alive-quiz-ai.nalgenishant.workers.dev";
@@ -11,14 +11,103 @@ function setMode(next){mode=next;const r=mode==="register";$("#formTitle").textC
 $("#loginTab").addEventListener("click",()=>setMode("login"));$("#registerTab").addEventListener("click",()=>setMode("register"));
 const studentEmail=id=>`${id.toLowerCase()}@students.alivequizarena.com`;
 function showOnly(id){["#authView","#studentView","#adminView"].forEach(x=>$(x).classList.add("hidden"));$(id).classList.remove("hidden");}
-onAuthStateChanged(auth,async user=>{if(!user){showOnly("#authView");return;}if(user.uid===ADMIN_UID){showOnly("#adminView");$("#adminMeta").textContent=`Administrator • ${user.uid}`;await loadQuestionBank();return;}try{const snap=await getDoc(doc(db,"students",user.uid));if(!snap.exists()){await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Student profile not found. Please register again or contact support.";return;}const s=snap.data();$("#studentWelcome").textContent=`Hello, ${s.firstName||"Student"}`;$("#studentMeta").textContent=`Student ID: ${s.studentId||"—"} • Class ${s.class}`;showOnly("#studentView");}catch(e){console.error(e);await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Could not load your profile. Please try again.";}});
+onAuthStateChanged(auth,async user=>{if(!user){showOnly("#authView");return;}if(user.uid===ADMIN_UID){showOnly("#adminView");$("#adminMeta").textContent=`Administrator • ${user.uid}`;await loadQuestionBank();return;}try{const snap=await getDoc(doc(db,"students",user.uid));if(!snap.exists()){await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Student profile not found. Please register again or contact support.";return;}const s=snap.data();$("#studentWelcome").textContent=`Hello, ${s.firstName||"Student"}`;$("#studentMeta").textContent=`Student ID: ${s.studentId||"—"} • Class ${s.class}`;showOnly("#studentView");await loadStudentQuestionSets(String(s.class));}catch(e){console.error(e);await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Could not load your profile. Please try again.";}});
 
 $("#authForm").addEventListener("submit",async e=>{e.preventDefault();const id=$("#studentId").value.trim().toUpperCase(),password=$("#password").value;if(!/^[A-Z0-9_-]{4,24}$/.test(id)){$("#authMessage").textContent="Student ID must be 4–24 characters: letters, numbers, _ or -.";return;}$("#submitBtn").disabled=true;$("#authMessage").textContent=mode==="register"?"Creating account…":"Signing in…";try{if(mode==="register"){const name=$("#fullName").value.trim(),cls=$("#studentClass").value;if(name.length<2)throw new Error("Enter your full name.");if(password!==$("#confirmPassword").value)throw new Error("Passwords do not match.");const c=await createUserWithEmailAndPassword(auth,studentEmail(id),password);await setDoc(doc(db,"students",c.user.uid),{studentId:id,firstName:name.split(/\s+/)[0],fullName:name,class:cls,active:true,createdAt:serverTimestamp()});}else await signInWithEmailAndPassword(auth,studentEmail(id),password);}catch(error){const code=error.code||"";$("#authMessage").textContent=code==="auth/email-already-in-use"?"This Student ID is already registered. Please log in instead.":code==="auth/invalid-credential"?"Incorrect Student ID or password.":error.message||"Could not complete registration.";}finally{$("#submitBtn").disabled=false;}});
 
-function renderQuestionSet(set){const root=$("#savedQuestionPreview");root.innerHTML="";(set.questions||[]).forEach((q,i)=>{const article=document.createElement("article");article.className="question";const title=document.createElement("b");title.textContent=`Q${i+1}. ${q.question||""}`;const list=document.createElement("ol");["A","B","C","D"].forEach(k=>{const li=document.createElement("li");li.textContent=`${k}. ${q.options?.[k]||""}`;list.append(li);});const answer=document.createElement("p");answer.className="answer";answer.textContent=`Correct answer: ${q.correctAnswer||"Not specified"}`;const explanation=document.createElement("p");explanation.className="muted small";explanation.textContent=`Explanation: ${q.explanation||"No explanation provided."}`;article.append(title,list,answer,explanation);root.append(article);});$("#savedSetMeta").textContent=`Class ${set.className} • ${set.subject} • ${set.chapter} • ${(set.questions||[]).length} questions • Draft`;$("#savedQuestionPanel").classList.remove("hidden");$("#savedQuestionPanel").scrollIntoView({behavior:"smooth",block:"start"});}
-async function loadQuestionBank(){const root=$("#questionBankList");root.textContent="Loading…";try{const snap=await getDocs(query(collection(db,"questionBank"),orderBy("createdAt","desc")));root.innerHTML="";if(snap.empty){root.textContent="No saved question sets yet.";return;}snap.forEach(d=>{const v=d.data(),item=document.createElement("div");item.className="bank-item";const info=document.createElement("div"),b=document.createElement("b"),small=document.createElement("small"),view=document.createElement("button");b.textContent=`Class ${v.className} • ${v.subject}`;small.textContent=`${v.chapter} • ${v.questions?.length||0} questions • ${v.status||"Draft"}`;view.type="button";view.className="secondary bank-view";view.textContent="View questions";view.addEventListener("click",()=>renderQuestionSet(v));info.append(b,small);item.append(info,view);root.append(item);});}catch(e){root.textContent="Could not load bank. Check Firestore rules.";}}
+let activeQuestionSetId=null;
+function renderQuestionSet(set,id){
+  activeQuestionSetId=id||null;
+  const root=$("#savedQuestionPreview");root.innerHTML="";
+  (set.questions||[]).forEach((q,i)=>{
+    const article=document.createElement("article");article.className="question";
+    const title=document.createElement("b");title.textContent=`Q${i+1}. ${q.question||""}`;
+    const list=document.createElement("ol");
+    ["A","B","C","D"].forEach(k=>{const li=document.createElement("li");li.textContent=`${k}. ${q.options?.[k]||""}`;list.append(li);});
+    const answer=document.createElement("p");answer.className="answer";answer.textContent=`Correct answer: ${q.correctAnswer||"Not specified"}`;
+    const explanation=document.createElement("p");explanation.className="muted small";explanation.textContent=`Explanation: ${q.explanation||"No explanation provided."}`;
+    article.append(title,list,answer,explanation);root.append(article);
+  });
+  $("#savedSetMeta").textContent=`Class ${set.className} • ${set.subject} • ${set.chapter} • ${(set.questions||[]).length} questions • ${set.status||"Draft"}`;
+  const actions=$("#questionSetActions");actions.innerHTML="";
+  const toggle=document.createElement("button");toggle.type="button";toggle.className="primary";
+  toggle.textContent=set.status==="published"?"Unpublish set":"Publish set";
+  toggle.addEventListener("click",async()=>{
+    if(!activeQuestionSetId)return;
+    toggle.disabled=true;
+    try{
+      const next=set.status==="published"?"draft":"published";
+      await updateDoc(doc(db,"questionBank",activeQuestionSetId),{status:next});
+      set.status=next;
+      $("#savedSetMeta").textContent=`Class ${set.className} • ${set.subject} • ${set.chapter} • ${(set.questions||[]).length} questions • ${next}`;
+      toggle.textContent=next==="published"?"Unpublish set":"Publish set";
+      await loadQuestionBank();
+      $("#questionSetMessage").textContent=next==="published"?"Published. Students in this class can now see this set.":"Unpublished. Students can no longer see this set.";
+    }catch(err){$("#questionSetMessage").textContent="Could not update status. Check Firestore rules and try again.";console.error(err);}
+    finally{toggle.disabled=false;}
+  });
+  actions.append(toggle);$("#questionSetMessage").textContent="";
+  $("#savedQuestionPanel").classList.remove("hidden");$("#savedQuestionPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function loadQuestionBank(){
+  const root=$("#questionBankList");root.textContent="Loading…";
+  try{
+    const snap=await getDocs(query(collection(db,"questionBank"),orderBy("createdAt","desc")));
+    root.innerHTML="";
+    if(snap.empty){root.textContent="No saved question sets yet.";return;}
+    snap.forEach(d=>{
+      const v=d.data(),item=document.createElement("div");item.className="bank-item";
+      const info=document.createElement("div"),b=document.createElement("b"),small=document.createElement("small"),view=document.createElement("button");
+      b.textContent=`Class ${v.className} • ${v.subject}`;
+      small.textContent=`${v.chapter} • ${v.questions?.length||0} questions • ${v.status||"Draft"}`;
+      view.type="button";view.className="secondary bank-view";view.textContent="View questions";
+      view.addEventListener("click",()=>renderQuestionSet(v,d.id));
+      info.append(b,small);item.append(info,view);root.append(item);
+    });
+  }catch(e){root.textContent="Could not load bank. Check Firestore rules.";}
+}
+async function loadStudentQuestionSets(className){
+  const root=$("#studentQuestionBank");root.textContent="Loading published chapters…";
+  try{
+    const snap=await getDocs(query(collection(db,"questionBank"),where("className","==",className),where("status","==","published")));
+    root.innerHTML="";
+    if(snap.empty){root.textContent="No published practice sets yet. Your teacher will add them soon.";return;}
+    snap.forEach(d=>{
+      const v=d.data(),item=document.createElement("div");item.className="bank-item";
+      const info=document.createElement("div"),b=document.createElement("b"),small=document.createElement("small"),view=document.createElement("button");
+      b.textContent=`${v.subject} • ${v.chapter}`;small.textContent=`${v.questions?.length||0} questions`;
+      view.type="button";view.className="secondary";view.textContent="View questions";
+      view.addEventListener("click",()=>renderStudentPractice(v));
+      info.append(b,small);item.append(info,view);root.append(item);
+    });
+  }catch(e){console.error(e);root.textContent="Could not load published questions. Check Firestore rules and indexes.";}
+}
+function renderStudentPractice(set){
+  const root=$("#studentPractice");root.innerHTML="";
+  const heading=document.createElement("h2");heading.textContent=`${set.subject} • ${set.chapter}`;
+  root.append(heading);
+  (set.questions||[]).forEach((q,i)=>{
+    const article=document.createElement("article");article.className="question";
+    const title=document.createElement("b");title.textContent=`Q${i+1}. ${q.question||""}`;
+    article.append(title);
+    ["A","B","C","D"].forEach(k=>{
+      const label=document.createElement("button");label.type="button";label.className="secondary practice-option";
+      label.textContent=`${k}. ${q.options?.[k]||""}`;label.style.display="block";label.style.width="100%";label.style.textAlign="left";label.style.marginTop="8px";
+      label.addEventListener("click",()=>{
+        article.querySelectorAll(".practice-option").forEach(x=>x.disabled=true);
+        const result=document.createElement("p");result.className="answer";
+        result.textContent=k===q.correctAnswer?`Correct! ${q.explanation||""}`:`Not quite. Correct answer: ${q.correctAnswer}. ${q.explanation||""}`;
+        article.append(result);
+      });
+      article.append(label);
+    });
+    root.append(article);
+  });
+  $("#studentPracticePanel").classList.remove("hidden");$("#studentPracticePanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
 $("#refreshBank").addEventListener("click",loadQuestionBank);
 $("#closeSavedPreview").addEventListener("click",()=>$("#savedQuestionPanel").classList.add("hidden"));
+$("#closeStudentPractice").addEventListener("click",()=>$("#studentPracticePanel").classList.add("hidden"));
 
 
 function normalizeQuestionText(value){

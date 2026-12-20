@@ -82,29 +82,213 @@ async function loadStudentQuestionSets(className){
     });
   }catch(e){console.error(e);root.textContent="Could not load published questions. Check Firestore rules and indexes.";}
 }
-function renderStudentPractice(set){
-  const root=$("#studentPractice");root.innerHTML="";
-  const heading=document.createElement("h2");heading.textContent=`${set.subject} • ${set.chapter}`;
-  root.append(heading);
-  (set.questions||[]).forEach((q,i)=>{
-    const article=document.createElement("article");article.className="question";
-    const title=document.createElement("b");title.textContent=`Q${i+1}. ${q.question||""}`;
-    article.append(title);
-    ["A","B","C","D"].forEach(k=>{
-      const label=document.createElement("button");label.type="button";label.className="secondary practice-option";
-      label.textContent=`${k}. ${q.options?.[k]||""}`;label.style.display="block";label.style.width="100%";label.style.textAlign="left";label.style.marginTop="8px";
-      label.addEventListener("click",()=>{
-        article.querySelectorAll(".practice-option").forEach(x=>x.disabled=true);
-        const result=document.createElement("p");result.className="answer";
-        result.textContent=k===q.correctAnswer?`Correct! ${q.explanation||""}`:`Not quite. Correct answer: ${q.correctAnswer}. ${q.explanation||""}`;
-        article.append(result);
-      });
-      article.append(label);
-    });
-    root.append(article);
-  });
-  $("#studentPracticePanel").classList.remove("hidden");$("#studentPracticePanel").scrollIntoView({behavior:"smooth",block:"start"});
+let activeQuiz=null;
+let questionTimer=null;
+let switchTimer=null;
+let quizSubmitting=false;
+
+function clearQuizTimers(){
+  if(questionTimer){clearInterval(questionTimer);questionTimer=null;}
+  if(switchTimer){clearTimeout(switchTimer);switchTimer=null;}
 }
+
+function renderStudentPractice(set){
+  clearQuizTimers();
+  quizSubmitting=false;
+  const root=$("#studentPractice");
+  root.innerHTML="";
+  const questions=Array.isArray(set.questions)?set.questions:[];
+  if(!questions.length){root.textContent="No questions available in this set.";return;}
+
+  activeQuiz={
+    set, questions, index:0, answers:Array(questions.length).fill(null),
+    remaining:40, deadline:0, hiddenAt:0, finished:false
+  };
+
+  const heading=document.createElement("h2");
+  heading.className="quiz-heading";
+  heading.textContent=`${set.subject} • ${set.chapter}`;
+
+  const top=document.createElement("div");
+  top.className="quiz-topline";
+  const progress=document.createElement("span");
+  progress.className="quiz-progress";
+  const timer=document.createElement("span");
+  timer.className="quiz-timer";
+  timer.setAttribute("aria-live","polite");
+  top.append(progress,timer);
+
+  const progressTrack=document.createElement("div");
+  progressTrack.className="quiz-progress-track";
+  const progressFill=document.createElement("div");
+  progressFill.className="quiz-progress-fill";
+  progressTrack.append(progressFill);
+
+  const question=document.createElement("h3");
+  question.className="quiz-question-text";
+  const options=document.createElement("div");
+  options.className="quiz-options";
+  const feedback=document.createElement("div");
+  feedback.className="quiz-feedback";
+  feedback.setAttribute("aria-live","polite");
+  const actions=document.createElement("div");
+  actions.className="quiz-actions";
+  const skip=document.createElement("button");
+  skip.type="button";skip.className="secondary";skip.textContent="Skip";
+  const next=document.createElement("button");
+  next.type="button";next.className="primary quiz-next";next.textContent="Next question";
+  next.disabled=true;
+  actions.append(skip,next);
+
+  const switchNotice=document.createElement("div");
+  switchNotice.className="quiz-switch-notice hidden";
+  switchNotice.setAttribute("role","alert");
+
+  root.append(heading,top,progressTrack,question,options,feedback,actions,switchNotice);
+  $("#studentPracticePanel").classList.remove("hidden");
+  $("#studentPracticePanel").scrollIntoView({behavior:"smooth",block:"start"});
+
+  function updateTimer(){
+    if(!activeQuiz||activeQuiz.finished)return;
+    const left=Math.max(0,Math.ceil((activeQuiz.deadline-Date.now())/1000));
+    timer.textContent=`00:${String(left).padStart(2,"0")}`;
+    timer.classList.toggle("urgent",left<=10);
+    if(left<=0) advanceQuestion(true);
+  }
+
+  function startQuestionClock(){
+    if(questionTimer)clearInterval(questionTimer);
+    activeQuiz.deadline=Date.now()+activeQuiz.remaining*1000;
+    updateTimer();
+    questionTimer=setInterval(updateTimer,200);
+  }
+
+  function renderCurrentQuestion(){
+    if(!activeQuiz||activeQuiz.finished)return;
+    const i=activeQuiz.index,q=activeQuiz.questions[i];
+    activeQuiz.remaining=40;
+    progress.textContent=`Question ${i+1} of ${activeQuiz.questions.length}`;
+    progressFill.style.width=`${((i+1)/activeQuiz.questions.length)*100}%`;
+    question.textContent=`Q${i+1}. ${q.question||""}`;
+    options.innerHTML="";
+    feedback.innerHTML="";
+    next.disabled=true;
+    next.textContent=i===activeQuiz.questions.length-1?"Finish quiz":"Next question";
+    skip.disabled=false;
+
+    ["A","B","C","D"].forEach(k=>{
+      const btn=document.createElement("button");
+      btn.type="button";btn.className="secondary quiz-option";
+      btn.textContent=`${k}. ${q.options?.[k]||""}`;
+      btn.addEventListener("click",()=>{
+        if(!activeQuiz||activeQuiz.finished||activeQuiz.answers[i]!==null)return;
+        activeQuiz.answers[i]=k;
+        options.querySelectorAll(".quiz-option").forEach(option=>{
+          option.disabled=true;
+          const letter=option.textContent.slice(0,1);
+          if(letter===String(q.correctAnswer).toUpperCase())option.classList.add("correct");
+          if(letter===k&&k!==String(q.correctAnswer).toUpperCase())option.classList.add("wrong");
+        });
+        const correct=k===String(q.correctAnswer).toUpperCase();
+        feedback.className=`quiz-feedback ${correct?"is-correct":"is-wrong"}`;
+        feedback.textContent=`${correct?"Correct!":"Not quite. Correct answer: "+q.correctAnswer+". "}${q.explanation||""}`;
+        next.disabled=false;
+        skip.disabled=true;
+        if(questionTimer){clearInterval(questionTimer);questionTimer=null;}
+      });
+      options.append(btn);
+    });
+    startQuestionClock();
+  }
+
+  function advanceQuestion(timedOut=false){
+    if(!activeQuiz||activeQuiz.finished)return;
+    if(questionTimer){clearInterval(questionTimer);questionTimer=null;}
+    const i=activeQuiz.index;
+    if(activeQuiz.answers[i]===null)activeQuiz.answers[i]=null;
+    if(timedOut){
+      feedback.className="quiz-feedback is-timeout";
+      feedback.textContent="Time is up. Moving to the next question.";
+    }
+    if(i>=activeQuiz.questions.length-1){submitQuiz("completed");return;}
+    activeQuiz.index++;
+    renderCurrentQuestion();
+  }
+
+  function submitQuiz(reason){
+    if(!activeQuiz||activeQuiz.finished||quizSubmitting)return;
+    quizSubmitting=true;activeQuiz.finished=true;clearQuizTimers();
+    const total=activeQuiz.questions.length;
+    const correct=activeQuiz.answers.reduce((n,a,i)=>n+(a===String(activeQuiz.questions[i].correctAnswer).toUpperCase()?1:0),0);
+    const attempted=activeQuiz.answers.filter(a=>a!==null).length;
+    const wrong=attempted-correct,skipped=total-attempted,percent=Math.round(correct/total*100);
+    root.innerHTML="";
+    const result=document.createElement("section");
+    result.className="quiz-result";
+    const title=document.createElement("h2");title.textContent=reason==="focus-lost"?"Test submitted automatically":"Quiz completed!";
+    const score=document.createElement("div");score.className="quiz-score";score.textContent=`${correct} / ${total}`;
+    const pct=document.createElement("p");pct.className="quiz-percentage";pct.textContent=`Your score: ${percent}%`;
+    const stats=document.createElement("div");stats.className="quiz-result-stats";
+    [[correct,"Correct","good"],[wrong,"Wrong","bad"],[skipped,"Skipped","neutral"]].forEach(([value,label,kind])=>{
+      const card=document.createElement("div");card.className=`quiz-stat ${kind}`;
+      const strong=document.createElement("b");strong.textContent=value;
+      const small=document.createElement("span");small.textContent=label;
+      card.append(strong,small);stats.append(card);
+    });
+    const note=document.createElement("p");note.className="muted small";
+    note.textContent=reason==="focus-lost"?"The quiz was submitted because the page remained hidden for more than 10 seconds.":"You have completed this question set.";
+    const close=document.createElement("button");close.type="button";close.className="primary";close.textContent="Back to chapters";
+    close.addEventListener("click",()=>{$("#studentPracticePanel").classList.add("hidden");$("#studentQuestionBank").scrollIntoView({behavior:"smooth",block:"start"});});
+    result.append(title,score,pct,stats,note,close);root.append(result);
+  }
+
+  skip.addEventListener("click",()=>advanceQuestion(false));
+  next.addEventListener("click",()=>advanceQuestion(false));
+
+  activeQuiz.submit=submitQuiz;
+  activeQuiz.render=renderCurrentQuestion;
+  renderCurrentQuestion();
+}
+
+document.addEventListener("visibilitychange",()=>{
+  if(!activeQuiz||activeQuiz.finished)return;
+  const notice=$("#studentPractice .quiz-switch-notice");
+  if(document.hidden){
+    activeQuiz.hiddenAt=Date.now();
+    if(questionTimer){activeQuiz.remaining=Math.max(0,Math.ceil((activeQuiz.deadline-Date.now())/1000));clearInterval(questionTimer);questionTimer=null;}
+    notice?.classList.remove("hidden");
+    if(notice)notice.textContent="You left the quiz. Return within 10 seconds or your test will be submitted.";
+    switchTimer=setTimeout(()=>{
+      if(activeQuiz&&!activeQuiz.finished&&document.hidden)activeQuiz.submit("focus-lost");
+    },10000);
+  }else{
+    const elapsed=Math.floor((Date.now()-activeQuiz.hiddenAt)/1000);
+    if(switchTimer){clearTimeout(switchTimer);switchTimer=null;}
+    if(notice)notice.classList.add("hidden");
+    if(activeQuiz&&!activeQuiz.finished){
+      if(elapsed>=10){activeQuiz.submit("focus-lost");return;}
+      activeQuiz.remaining=Math.max(0,activeQuiz.remaining-elapsed);
+      if(activeQuiz.remaining<=0){
+        const nextButton=$("#studentPractice .quiz-next");
+        nextButton?.click();
+      }else{
+        const timer=$("#studentPractice .quiz-timer");
+        activeQuiz.deadline=Date.now()+activeQuiz.remaining*1000;
+        if(timer){timer.textContent=`00:${String(activeQuiz.remaining).padStart(2,"0")}`;timer.classList.toggle("urgent",activeQuiz.remaining<=10);}
+        questionTimer=setInterval(()=>{
+          if(!activeQuiz||activeQuiz.finished)return;
+          const left=Math.max(0,Math.ceil((activeQuiz.deadline-Date.now())/1000));
+          if(timer){timer.textContent=`00:${String(left).padStart(2,"0")}`;timer.classList.toggle("urgent",left<=10);}
+          if(left<=0){
+            clearInterval(questionTimer);questionTimer=null;
+            $("#studentPractice .quiz-next")?.click();
+          }
+        },200);
+      }
+    }
+  }
+});
+
 $("#refreshBank").addEventListener("click",loadQuestionBank);
 $("#closeSavedPreview").addEventListener("click",()=>$("#savedQuestionPanel").classList.add("hidden"));
 $("#closeStudentPractice").addEventListener("click",()=>$("#studentPracticePanel").classList.add("hidden"));

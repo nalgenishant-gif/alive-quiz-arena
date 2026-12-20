@@ -172,6 +172,7 @@ function renderStudentPractice(set){
     question.textContent=`Q${i+1}. ${q.question||""}`;
     options.innerHTML="";
     feedback.innerHTML="";
+    feedback.className="quiz-feedback";
     next.disabled=true;
     next.textContent=i===activeQuiz.questions.length-1?"Finish quiz":"Next question";
     skip.disabled=false;

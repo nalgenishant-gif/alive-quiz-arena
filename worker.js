@@ -279,6 +279,132 @@ for (let i = 0; i < result.questions.length; i++) {
   seenQuestions.add(normalizedQuestion);
 }
 
+// SECOND-STAGE AI ANSWER VERIFICATION
+
+const verificationPrompt = `
+You are an independent senior CBSE Accountancy examiner.
+
+Independently solve and verify every question below.
+Do NOT trust the supplied correctAnswer or explanation.
+
+Check:
+1. Whether the question is factually and academically correct.
+2. Whether exactly one option is correct.
+3. Whether the supplied correctAnswer matches your independent solution.
+4. Whether numerical calculations and ratios are correct.
+5. Whether the explanation supports the correct answer.
+6. Whether the question belongs to the specified chapter and class.
+
+If uncertain, mark FLAG.
+
+Class: ${className}
+Subject: ${subject}
+Chapter: ${chapter}
+
+QUESTIONS:
+${JSON.stringify(result.questions)}
+
+Return valid JSON only in this exact format:
+{
+  "reviews": [
+    {
+      "questionNumber": 1,
+      "verdict": "PASS",
+      "reason": "Brief verification reason"
+    }
+  ]
+}
+
+Return exactly ${count} reviews.
+Use only PASS or FLAG as verdict.
+`;
+
+const verificationResponse = await fetch(
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": env.GEMINI_API_KEY
+    },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: verificationPrompt }] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.1
+      }
+    })
+  }
+);
+
+if (!verificationResponse.ok) {
+  return reply({
+    error: "Answer verification service failed. Please try again."
+  }, 502);
+}
+
+const verificationData = await verificationResponse.json();
+
+const verificationOutput =
+  verificationData.candidates?.[0]?.content?.parts
+    ?.map(p => p.text || "").join("");
+
+if (!verificationOutput) {
+  return reply({
+    error: "Empty answer verification response."
+  }, 502);
+}
+
+let verificationResult;
+
+try {
+  verificationResult = JSON.parse(verificationOutput);
+} catch {
+  return reply({
+    error: "Could not read verification results. Please try again."
+  }, 502);
+}
+
+if (
+  !Array.isArray(verificationResult.reviews) ||
+  verificationResult.reviews.length !== Number(count)
+) {
+  return reply({
+    error: "Incomplete answer verification. No questions were approved."
+  }, 502);
+}
+
+const flaggedQuestions = [];
+
+for (let i = 0; i < verificationResult.reviews.length; i++) {
+  const review = verificationResult.reviews[i];
+
+  if (
+    review.questionNumber !== i + 1 ||
+    !["PASS", "FLAG"].includes(review.verdict) ||
+    typeof review.reason !== "string"
+  ) {
+    return reply({
+      error: "Invalid verification result. Please generate again."
+    }, 502);
+  }
+
+  if (review.verdict === "FLAG") {
+    flaggedQuestions.push({
+      questionNumber: review.questionNumber,
+      reason: review.reason
+    });
+  }
+}
+
+if (flaggedQuestions.length > 0) {
+  return reply({
+    success: false,
+    error: "Some questions failed independent answer verification.",
+    flaggedQuestions
+  }, 422);
+}
+
 
       return reply({
         success: true,

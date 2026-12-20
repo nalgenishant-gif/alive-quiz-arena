@@ -69,18 +69,77 @@ async function loadQuestionBank(){
 async function loadStudentQuestionSets(className){
   const root=$("#studentQuestionBank");root.textContent="Loading published chapters…";
   try{
-    const snap=await getDocs(query(collection(db,"questionBank"),where("className","==",className),where("status","==","published")));
+    const [setsSnap,performance]=await Promise.all([
+      getDocs(query(collection(db,"questionBank"),where("className","==",className),where("status","==","published"))),
+      callWorker("my-performance")
+    ]);
     root.innerHTML="";
-    if(snap.empty){root.textContent="No published practice sets yet. Your teacher will add them soon.";return;}
-    snap.forEach(d=>{
-      const v=d.data(),item=document.createElement("div");item.className="bank-item";
-      const info=document.createElement("div"),b=document.createElement("b"),small=document.createElement("small"),view=document.createElement("button");
-      b.textContent=`${v.subject} • ${v.chapter}`;small.textContent=`${v.questions?.length||0} questions`;
-      view.type="button";view.className="secondary";view.textContent="View questions";
-      view.addEventListener("click",()=>renderStudentPractice(v,d.id));
-      info.append(b,small);item.append(info,view);root.append(item);
+    if(setsSnap.empty){root.textContent="No published practice sets yet. Your teacher will add them soon.";return;}
+
+    const attempts=Array.isArray(performance.attempts)?performance.attempts:[];
+    const attemptedBySet=new Map();
+    attempts.forEach(a=>{
+      if(!a.questionSetId)return;
+      const old=attemptedBySet.get(a.questionSetId);
+      if(!old || String(a.completedAt||"")>String(old.completedAt||""))attemptedBySet.set(a.questionSetId,a);
     });
-  }catch(e){console.error(e);root.textContent="Could not load published questions. Check Firestore rules and indexes.";}
+
+    // Organise the published sets into Subject > Chapter > Test folders.
+    const subjects=new Map();
+    setsSnap.forEach(d=>{
+      const data=d.data();
+      const subject=data.subject||"Other";
+      const chapter=data.chapter||"Uncategorised";
+      if(!subjects.has(subject))subjects.set(subject,new Map());
+      const chapters=subjects.get(subject);
+      if(!chapters.has(chapter))chapters.set(chapter,[]);
+      chapters.get(chapter).push({id:d.id,data});
+    });
+
+    [...subjects.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([subject,chapters])=>{
+      const subjectFolder=document.createElement("details");
+      subjectFolder.className="student-folder subject-folder";
+      subjectFolder.open=true;
+      const subjectSummary=document.createElement("summary");
+      subjectSummary.className="student-folder-summary";
+      const subjectName=document.createElement("span");subjectName.textContent=`📚 ${subject}`;
+      const chapterCount=document.createElement("small");chapterCount.textContent=`${chapters.size} chapters`;
+      subjectSummary.append(subjectName,chapterCount);subjectFolder.append(subjectSummary);
+
+      [...chapters.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([chapter,sets])=>{
+        const chapterFolder=document.createElement("details");
+        chapterFolder.className="student-folder chapter-folder";
+        const chapterSummary=document.createElement("summary");
+        chapterSummary.className="student-folder-summary";
+        const chapterName=document.createElement("span");chapterName.textContent=`📁 ${chapter}`;
+        const chapterStatus=document.createElement("small");
+        const done=sets.filter(x=>attemptedBySet.has(x.id)).length;
+        chapterStatus.textContent=`${done}/${sets.length} attempted`;
+        chapterSummary.append(chapterName,chapterStatus);chapterFolder.append(chapterSummary);
+
+        sets.sort((a,b)=>String(a.data.createdAt?.seconds||0)-String(b.data.createdAt?.seconds||0));
+        sets.forEach(({id,data},index)=>{
+          const attempt=attemptedBySet.get(id);
+          const testRow=document.createElement("div");testRow.className="bank-item student-test-folder";
+          const info=document.createElement("div");info.className="student-test-info";
+          const title=document.createElement("b");title.textContent=`📄 Practice Set ${index+1}`;
+          const meta=document.createElement("small");meta.textContent=`${data.questions?.length||0} questions`;
+          const status=document.createElement("span");
+          status.className=`test-status ${attempt?"attempted":"pending"}`;
+          status.textContent=attempt?`✓ Attempted • ${attempt.percent}%`:"◷ Pending";
+          info.append(title,meta,status);
+          const view=document.createElement("button");view.type="button";view.className="secondary bank-view";view.textContent=attempt?"Retake test":"Start test";
+          view.addEventListener("click",()=>renderStudentPractice(data,id));
+          testRow.append(info,view);chapterFolder.append(testRow);
+        });
+        subjectFolder.append(chapterFolder);
+      });
+      root.append(subjectFolder);
+    });
+  }catch(e){
+    console.error(e);
+    root.textContent=`Could not load published chapters or attempt status: ${e.message}`;
+  }
 }
 let activeQuiz=null;
 let questionTimer=null;
@@ -97,6 +156,7 @@ function renderStudentPractice(set,questionSetId){
   quizSubmitting=false;
   const root=$("#studentPractice");
   root.innerHTML="";
+  root.classList.add("grandmaster-quiz");
   const questions=Array.isArray(set.questions)?set.questions:[];
   if(!questions.length){root.textContent="No questions available in this set.";return;}
 
@@ -108,6 +168,9 @@ function renderStudentPractice(set,questionSetId){
   const heading=document.createElement("h2");
   heading.className="quiz-heading";
   heading.textContent=`${set.subject} • ${set.chapter}`;
+  const arenaLabel=document.createElement("p");
+  arenaLabel.className="quiz-arena-label";
+  arenaLabel.textContent="♞  GRANDMASTER CHALLENGE  ♞";
 
   const top=document.createElement("div");
   top.className="quiz-topline";
@@ -144,7 +207,7 @@ function renderStudentPractice(set,questionSetId){
   switchNotice.className="quiz-switch-notice hidden";
   switchNotice.setAttribute("role","alert");
 
-  root.append(heading,top,progressTrack,question,options,feedback,actions,switchNotice);
+  root.append(arenaLabel,heading,top,progressTrack,question,options,feedback,actions,switchNotice);
   $("#studentPracticePanel").classList.remove("hidden");
   $("#studentPracticePanel").scrollIntoView({behavior:"smooth",block:"start"});
 
@@ -167,7 +230,8 @@ function renderStudentPractice(set,questionSetId){
     if(!activeQuiz||activeQuiz.finished)return;
     const i=activeQuiz.index,q=activeQuiz.questions[i];
     activeQuiz.remaining=40;
-    progress.textContent=`Question ${i+1} of ${activeQuiz.questions.length}`;
+    root.dataset.questionNumber=String(i+1);
+    progress.textContent=`♟  MOVE ${String(i+1).padStart(2,"0")} / ${String(activeQuiz.questions.length).padStart(2,"0")}`;
     progressFill.style.width=`${((i+1)/activeQuiz.questions.length)*100}%`;
     question.textContent=`Q${i+1}. ${q.question||""}`;
     options.innerHTML="";
@@ -180,13 +244,16 @@ function renderStudentPractice(set,questionSetId){
     ["A","B","C","D"].forEach(k=>{
       const btn=document.createElement("button");
       btn.type="button";btn.className="secondary quiz-option";
-      btn.textContent=`${k}. ${q.options?.[k]||""}`;
+      btn.innerHTML="";
+      const letter=document.createElement("span");letter.className="quiz-option-letter";letter.textContent=k;
+      const answerText=document.createElement("span");answerText.className="quiz-option-copy";answerText.textContent=q.options?.[k]||"";
+      btn.append(letter,answerText);
       btn.addEventListener("click",()=>{
         if(!activeQuiz||activeQuiz.finished||activeQuiz.answers[i]!==null)return;
         activeQuiz.answers[i]=k;
         options.querySelectorAll(".quiz-option").forEach(option=>{
           option.disabled=true;
-          const letter=option.textContent.slice(0,1);
+          const letter=option.querySelector(".quiz-option-letter")?.textContent;
           if(letter===String(q.correctAnswer).toUpperCase())option.classList.add("correct");
           if(letter===k&&k!==String(q.correctAnswer).toUpperCase())option.classList.add("wrong");
         });

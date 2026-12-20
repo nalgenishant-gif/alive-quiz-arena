@@ -1,9 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.uid == "jOe1eAWwjQfVgTHLBgT3GtMOd202";
+    }
     match /students/{studentId} {
-      allow create: if request.auth != null
-        && request.auth.uid == studentId
+      allow create: if request.auth != null && request.auth.uid == studentId
         && request.resource.data.keys().hasAll(['studentId','firstName','fullName','class','active','createdAt'])
         && request.resource.data.keys().hasOnly(['studentId','firstName','fullName','class','active','createdAt'])
         && request.resource.data.studentId is string
@@ -12,11 +15,12 @@ service cloud.firestore {
         && request.resource.data.fullName is string
         && request.resource.data.class in ['10','11','12']
         && request.resource.data.active == true;
-      allow read: if request.auth != null && request.auth.uid == studentId;
-      allow update, delete: if false;
+      allow read: if request.auth != null && (request.auth.uid == studentId || isAdmin());
+      allow update, delete: if isAdmin();
     }
-    match /{document=**} {
-      allow read, write: if false;
+    match /questionBank/{questionSetId} {
+      allow read, create, update, delete: if isAdmin();
     }
+    match /{document=**} { allow read, write: if false; }
   }
 }

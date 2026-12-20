@@ -1,72 +1,22 @@
-const firebaseConfig = {
-  apiKey: "AIzaSyDxfyavrnlJn64C9Aw5-rKQJD0gSrMucgc",
-  authDomain: "alive-quiz-arena.firebaseapp.com",
-  projectId: "alive-quiz-arena",
-  storageBucket: "alive-quiz-arena.firebasestorage.app",
-  messagingSenderId: "184397607793",
-  appId: "1:184397607793:web:f74f94760fb71c890f7cd0",
-  measurementId: "G-YMQW94W4P9"
-};
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const firebaseConfig={apiKey:"AIzaSyDxfyavrnlJn64C9Aw5-rKQJD0gSrMucgc",authDomain:"alive-quiz-arena.firebaseapp.com",projectId:"alive-quiz-arena",storageBucket:"alive-quiz-arena.firebasestorage.app",messagingSenderId:"184397607793",appId:"1:184397607793:web:f74f94760fb71c890f7cd0",measurementId:"G-YMQW94W4P9"};
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import{getFirestore,doc,getDoc,setDoc,collection,addDoc,getDocs,query,orderBy,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),$=s=>document.querySelector(s);
+const ADMIN_UID="jOe1eAWwjQfVgTHLBgT3GtMOd202";
+// Replace this with the exact workers.dev URL shown on your Cloudflare Worker Overview page.
+const WORKER_URL="https://alive-quiz-ai.nalgenishant.workers.dev";
+let mode="login",generatedSet=null;
+function setMode(next){mode=next;const r=mode==="register";$("#formTitle").textContent=r?"Create your account.":"Welcome back.";$("#formSubtitle").textContent=r?"Register yourself to join Alive Quiz Arena.":"Sign in with your Student ID.";$("#nameField").classList.toggle("hidden",!r);$("#classField").classList.toggle("hidden",!r);$("#confirmField").classList.toggle("hidden",!r);$("#fullName").required=r;$("#studentClass").required=r;$("#confirmPassword").required=r;$("#loginTab").classList.toggle("active",!r);$("#registerTab").classList.toggle("active",r);$("#submitBtn").textContent=r?"Create account →":"Login →";$("#helpText").textContent=r?"Use a unique Student ID. Keep your password private.":"Forgot your password? Contact your teacher.";}
+$("#loginTab").addEventListener("click",()=>setMode("login"));$("#registerTab").addEventListener("click",()=>setMode("register"));
+const studentEmail=id=>`${id.toLowerCase()}@students.alivequizarena.com`;
+function showOnly(id){["#authView","#studentView","#adminView"].forEach(x=>$(x).classList.add("hidden"));$(id).classList.remove("hidden");}
+onAuthStateChanged(auth,async user=>{if(!user){showOnly("#authView");return;}if(user.uid===ADMIN_UID){showOnly("#adminView");$("#adminMeta").textContent=`Administrator • ${user.uid}`;await loadQuestionBank();return;}try{const snap=await getDoc(doc(db,"students",user.uid));if(!snap.exists()){await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Student profile not found. Please register again or contact support.";return;}const s=snap.data();$("#studentWelcome").textContent=`Hello, ${s.firstName||"Student"}`;$("#studentMeta").textContent=`Student ID: ${s.studentId||"—"} • Class ${s.class}`;showOnly("#studentView");}catch(e){console.error(e);await signOut(auth);showOnly("#authView");$("#authMessage").textContent="Could not load your profile. Please try again.";}});
 
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
-const $=s=>document.querySelector(s);
-let mode="login";
-function setMode(next){
- mode=next; const registering=mode==="register";
- $("#formTitle").textContent=registering?"Create your account.":"Welcome back.";
- $("#formSubtitle").textContent=registering?"Register yourself to join Alive Quiz Arena.":"Sign in with your Student ID.";
- $("#nameField").classList.toggle("hidden",!registering);
- $("#classField").classList.toggle("hidden",!registering);
- $("#confirmField").classList.toggle("hidden",!registering);
- $("#fullName").required=registering; $("#studentClass").required=registering; $("#confirmPassword").required=registering;
- $("#loginTab").classList.toggle("active",!registering); $("#registerTab").classList.toggle("active",registering);
- $("#submitBtn").innerHTML=registering?"Create account <span>→</span>":"Login <span>→</span>";
- $("#helpText").textContent=registering?"Use a unique Student ID. Keep your password private.":"Forgot your password? Contact your teacher.";
- $("#authMessage").textContent="";
-}
-$("#loginTab").addEventListener("click",()=>setMode("login"));
-$("#registerTab").addEventListener("click",()=>setMode("register"));
-function studentEmail(id){return `${id.toLowerCase()}@students.alivequizarena.com`;}
-onAuthStateChanged(auth,async user=>{
- if(!user){$("#authView").classList.remove("hidden");$("#homeView").classList.add("hidden");return;}
- try{
-  const snap=await getDoc(doc(db,"students",user.uid));
-  if(!snap.exists()){await signOut(auth);$("#authMessage").textContent="Student profile not found. Please register again or contact support.";return;}
-  const s=snap.data();
-  $("#welcomeTitle").textContent=`Hello, ${s.firstName||"Student"}`;
-  $("#studentMeta").textContent=`Student ID: ${s.studentId||"—"} • Class ${s.class}`;
-  $("#authView").classList.add("hidden");$("#homeView").classList.remove("hidden");
- }catch(e){console.error(e);await signOut(auth);$("#authMessage").textContent="Could not load your profile. Please try again.";}
-});
-$("#authForm").addEventListener("submit",async e=>{
- e.preventDefault(); const id=$("#studentId").value.trim().toUpperCase(),password=$("#password").value;
- const valid=/^[A-Z0-9_-]{4,24}$/.test(id);
- if(!valid){$("#authMessage").textContent="Student ID must be 4–24 characters: letters, numbers, _ or -.";return;}
- $("#submitBtn").disabled=true;$("#authMessage").textContent=mode==="register"?"Creating account…":"Signing in…";
- try{
-  if(mode==="register"){
-   const name=$("#fullName").value.trim(),cls=$("#studentClass").value,confirm=$("#confirmPassword").value;
-   if(name.length<2)throw new Error("Enter your full name.");
-   if(password!==confirm)throw new Error("Passwords do not match.");
-   const credential=await createUserWithEmailAndPassword(auth,studentEmail(id),password);
-   await setDoc(doc(db,"students",credential.user.uid),{
-    studentId:id,firstName:name.split(/\s+/)[0],fullName:name,class:cls,active:true,createdAt:serverTimestamp()
-   });
-   $("#authMessage").textContent="Account created successfully.";
-  }else{
-   await signInWithEmailAndPassword(auth,studentEmail(id),password);
-   $("#authMessage").textContent="";
-  }
- }catch(error){
-  console.error(error);
-  const code=error.code||"";
-  if(code==="auth/email-already-in-use")$("#authMessage").textContent="This Student ID is already registered. Please log in instead.";
-  else if(code==="auth/invalid-credential")$("#authMessage").textContent="Incorrect Student ID or password.";
-  else if(code==="auth/weak-password")$("#authMessage").textContent="Choose a password with at least 6 characters.";
-  else $("#authMessage").textContent=error.message||"Could not complete registration. Please try again.";
- }finally{$("#submitBtn").disabled=false;}
-});
-$("#logoutBtn").addEventListener("click",()=>signOut(auth));
+$("#authForm").addEventListener("submit",async e=>{e.preventDefault();const id=$("#studentId").value.trim().toUpperCase(),password=$("#password").value;if(!/^[A-Z0-9_-]{4,24}$/.test(id)){ $("#authMessage").textContent="Student ID must be 4–24 characters: letters, numbers, _ or -.";return;}$("#submitBtn").disabled=true;$("#authMessage").textContent=mode==="register"?"Creating account…":"Signing in…";try{if(mode==="register"){const name=$("#fullName").value.trim(),cls=$("#studentClass").value;if(name.length<2)throw new Error("Enter your full name.");if(password!==$("#confirmPassword").value)throw new Error("Passwords do not match.");const c=await createUserWithEmailAndPassword(auth,studentEmail(id),password);await setDoc(doc(db,"students",c.user.uid),{studentId:id,firstName:name.split(/\s+/)[0],fullName:name,class:cls,active:true,createdAt:serverTimestamp()});}else await signInWithEmailAndPassword(auth,studentEmail(id),password);}catch(error){const code=error.code||"";$("#authMessage").textContent=code==="auth/email-already-in-use"?"This Student ID is already registered. Please log in instead.":code==="auth/invalid-credential"?"Incorrect Student ID or password.":error.message||"Could not complete registration.";}finally{$("#submitBtn").disabled=false;}});
+async function loadQuestionBank(){const root=$("#questionBankList");root.textContent="Loading…";try{const snap=await getDocs(query(collection(db,"questionBank"),orderBy("createdAt","desc")));root.innerHTML="";if(snap.empty){root.textContent="No saved question sets yet.";return;}snap.forEach(d=>{const v=d.data(),item=document.createElement("div");item.className="bank-item";const b=document.createElement("b"),small=document.createElement("small");b.textContent=`Class ${v.className} • ${v.subject}`;small.textContent=`${v.chapter} • ${v.questions?.length||0} questions • Draft`;item.append(b,small);root.append(item);});}catch(e){root.textContent="Could not load bank. Check Firestore rules.";}}
+$("#refreshBank").addEventListener("click",loadQuestionBank);
+$("#generatorForm").addEventListener("submit",async e=>{e.preventDefault();const user=auth.currentUser;if(!user)return;const className=$("#className").value,subject=$("#subject").value.trim(),chapter=$("#chapter").value.trim(),count=Number($("#count").value);if(WORKER_URL.startsWith("REPLACE_")){$("#generatorMessage").textContent="First add your exact Cloudflare Worker URL in app.js.";return;}$("#generateBtn").disabled=true;$("#generatorMessage").textContent="Gemini is preparing your questions…";try{const token=await user.getIdToken(true),res=await fetch(WORKER_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${token}`},body:JSON.stringify({className,subject,chapter,count})}),data=await res.json();if(!res.ok)throw new Error(data.details||data.error||"Generation failed.");if(!Array.isArray(data.questions)||data.questions.length!==count)throw new Error("Unexpected question count.");generatedSet={className,subject,chapter,questions:data.questions};$("#generatedMeta").textContent=`Class ${className} • ${subject} • ${chapter} • ${count} questions`;renderPreview(data.questions);$("#generatedPanel").classList.remove("hidden");$("#generatorMessage").textContent="Generated. Review before saving.";}catch(err){$("#generatorMessage").textContent=err.message||"Generation failed.";}finally{$("#generateBtn").disabled=false;}});
+function renderPreview(qs){const root=$("#questionPreview");root.innerHTML="";qs.forEach((q,i)=>{const a=document.createElement("article");a.className="question";const b=document.createElement("b");b.textContent=`Q${i+1}. ${q.question||""}`;const ol=document.createElement("ol");["A","B","C","D"].forEach(k=>{const li=document.createElement("li");li.textContent=`${k}. ${q.options?.[k]||""}`;ol.append(li);});const p=document.createElement("p");p.className="answer";p.textContent=`Correct: ${q.correctAnswer||"?"} — ${q.explanation||""}`;a.append(b,ol,p);root.append(a);});}
+$("#saveQuestions").addEventListener("click",async()=>{if(!generatedSet)return;const btn=$("#saveQuestions");btn.disabled=true;try{await addDoc(collection(db,"questionBank"),{...generatedSet,createdBy:auth.currentUser.uid,createdAt:serverTimestamp(),status:"draft"});$("#generatorMessage").textContent="Saved to Question Bank as draft.";$("#generatedPanel").classList.add("hidden");generatedSet=null;await loadQuestionBank();}catch(e){$("#generatorMessage").textContent="Save failed. Publish the updated Firestore rules first.";}finally{btn.disabled=false;}});
+$("#studentLogout").addEventListener("click",()=>signOut(auth));$("#adminLogout").addEventListener("click",()=>signOut(auth));

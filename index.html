@@ -1,23 +1,30 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1220"><title>Alive Quiz Arena</title>
 <link rel="manifest" href="./manifest.json"><link rel="stylesheet" href="./styles.css">
-</head><body><main class="shell">
+</head>
+<body><main class="shell">
 <header class="brand"><div class="logo">A</div><div><b>ALIVE QUIZ ARENA</b><small>LEARN • PRACTISE • COMPETE</small></div></header>
-<section id="authView" class="panel">
-<p class="eyebrow">STUDENT PORTAL</p><h1 id="formTitle">Welcome back.</h1>
-<p class="muted" id="formSubtitle">Sign in with your Student ID.</p>
-<div class="switch"><button id="loginTab" class="tab active" type="button">Login</button><button id="registerTab" class="tab" type="button">Create account</button></div>
+<section id="authView" class="auth-card"><p class="eyebrow">STUDENT PORTAL</p><h1 id="formTitle">Welcome back.</h1><p class="muted" id="formSubtitle">Sign in with your Student ID.</p>
+<div class="tabs"><button id="loginTab" class="tab active" type="button">Login</button><button id="registerTab" class="tab" type="button">Create account</button></div>
 <form id="authForm">
-<div id="nameField" class="hidden"><label for="fullName">Full name</label><input id="fullName" autocomplete="name" placeholder="Enter your full name"></div>
-<label for="studentId">Student ID</label><input id="studentId" autocomplete="username" placeholder="e.g. ALIVE12001" required maxlength="24">
-<div id="classField" class="hidden"><label for="studentClass">Class</label><select id="studentClass"><option value="">Choose your class</option><option value="10">Class 10</option><option value="11">Class 11</option><option value="12">Class 12</option></select></div>
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" required minlength="6">
-<div id="confirmField" class="hidden"><label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" placeholder="Re-enter password"></div>
-<button id="submitBtn" type="submit">Login <span>→</span></button><p id="authMessage" class="message" role="status"></p>
-</form><p class="tiny" id="helpText">Forgot your password? Contact your teacher.</p>
-</section>
-<section id="homeView" class="hidden"><div class="welcome"><div><p class="eyebrow">YOUR LEARNING SPACE</p><h1 id="welcomeTitle">Hello, Student</h1><p class="muted" id="studentMeta"></p></div><button id="logoutBtn" class="secondary">Log out</button></div>
-<div class="panel note"><b>Your class workspace</b><p class="muted">Daily challenges, chapter practice, timed tests, instant explanations and class-wise leaderboards will appear here.</p></div></section>
-<footer>ALIVE INSTITUTE <span>•</span> QUIZ ARENA</footer></main><script type="module" src="./app.js"></script></body></html>
+<div id="nameField" class="hidden"><label for="fullName">Full name</label><input id="fullName" autocomplete="name" placeholder="Your full name"></div>
+<label for="studentId">Student ID</label><input id="studentId" autocomplete="username" placeholder="e.g. ALIVE12001" required>
+<div id="classField" class="hidden"><label for="studentClass">Class</label><select id="studentClass"><option value="">Choose class</option><option value="10">Class 10</option><option value="11">Class 11</option><option value="12">Class 12</option></select></div>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Password">
+<div id="confirmField" class="hidden"><label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm password"></div>
+<button id="submitBtn" class="primary" type="submit">Login <span>→</span></button><p id="authMessage" class="message" role="status"></p><p id="helpText" class="muted small">Forgot your password? Contact your teacher.</p>
+</form></section>
+<section id="studentView" class="hidden"><div class="welcome"><div><p class="eyebrow">YOUR LEARNING SPACE</p><h1 id="studentWelcome">Hello, Student</h1><p id="studentMeta" class="muted"></p></div><button id="studentLogout" class="secondary">Log out</button></div><div class="panel"><h2>Your class workspace</h2><p class="muted">Daily challenges, chapter practice, timed tests and class-wise leaderboards will appear here.</p></div></section>
+<section id="adminView" class="hidden"><div class="welcome"><div><p class="eyebrow">ADMIN CONTROL ROOM</p><h1>Welcome, Admin</h1><p id="adminMeta" class="muted"></p></div><button id="adminLogout" class="secondary">Log out</button></div>
+<div class="admin-grid"><div class="panel"><p class="eyebrow">QUESTION WORKSHOP</p><h2>AI Question Generator</h2><p class="muted small">Generate MCQs with explanations using Gemini. Review before saving.</p>
+<form id="generatorForm"><label for="className">Class</label><select id="className"><option value="10">Class 10</option><option value="11">Class 11</option><option value="12" selected>Class 12</option></select>
+<label for="subject">Subject</label><input id="subject" required maxlength="80" placeholder="e.g. Accountancy">
+<label for="chapter">Chapter</label><input id="chapter" required maxlength="120" placeholder="e.g. Accounting for Partnership">
+<label for="count">Number of questions</label><select id="count"><option value="20">20 questions</option><option value="50">50 questions</option><option value="100">100 questions</option></select>
+<button id="generateBtn" class="primary" type="submit">Generate questions ✦</button><p id="generatorMessage" class="message" role="status"></p></form></div>
+<div class="panel"><p class="eyebrow">SAVED CONTENT</p><h2>Question Bank</h2><p class="muted small">Generated sets are saved as drafts for review.</p><div id="questionBankList" class="bank-list"><p class="muted">Loading question bank…</p></div><button id="refreshBank" class="secondary" type="button">Refresh question bank</button></div></div>
+<div id="generatedPanel" class="panel hidden"><div class="section-head"><div><p class="eyebrow">AI OUTPUT</p><h2>Review generated questions</h2><p id="generatedMeta" class="muted small"></p></div><button id="saveQuestions" class="primary" type="button">Save to Question Bank</button></div><div id="questionPreview"></div></div>
+</section><footer>ALIVE INSTITUTE • QUIZ ARENA</footer></main><script type="module" src="./app.js"></script></body></html>

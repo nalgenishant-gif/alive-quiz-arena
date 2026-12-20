@@ -33,6 +33,19 @@
 <label for="count">Number of questions</label><select id="count"><option value="20">20 questions</option><option value="50">50 questions</option><option value="100">100 questions</option></select>
 <button id="generateBtn" class="primary" type="submit">Generate questions ✦</button><p id="generatorMessage" class="message" role="status"></p></form></div>
 <div class="panel"><p class="eyebrow">SAVED CONTENT</p><h2>Question Bank</h2><p class="muted small">Saved sets are drafts. Select View questions to inspect them.</p><div id="questionBankList" class="bank-list"><p class="muted">Loading question bank…</p></div><button id="refreshBank" class="secondary" type="button">Refresh question bank</button></div></div>
+
+<div class="panel bulk-panel">
+  <p class="eyebrow">BULK QUESTION UPLOAD</p>
+  <h2>Upload MCQ JSON</h2>
+  <p class="muted small">Upload a validated JSON question set. New sets are saved as drafts.</p>
+  <form id="bulkUploadForm">
+    <label for="bulkJsonFile">Select JSON file</label>
+    <input id="bulkJsonFile" type="file" accept=".json,application/json" required>
+    <button id="bulkUploadBtn" class="primary" type="submit">Validate &amp; upload JSON</button>
+    <p id="bulkUploadMessage" class="message" role="status"></p>
+  </form>
+</div>
+
 <div id="savedQuestionPanel" class="panel hidden"><div class="section-head"><div><p class="eyebrow">QUESTION REVIEW</p><h2>Saved question set</h2><p id="savedSetMeta" class="muted small"></p></div><button id="closeSavedPreview" class="secondary" type="button">Close</button></div><div id="savedQuestionPreview"></div></div>
 <div id="generatedPanel" class="panel hidden"><div class="section-head"><div><p class="eyebrow">AI OUTPUT</p><h2>Review generated questions</h2><p id="generatedMeta" class="muted small"></p></div><button id="saveQuestions" class="primary" type="button">Save to Question Bank</button></div><div id="questionPreview"></div></div>
 </section><footer>ALIVE INSTITUTE • QUIZ ARENA</footer></main><script type="module" src="./app.js"></script></body></html>

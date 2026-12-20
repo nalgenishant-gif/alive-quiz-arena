@@ -20,6 +20,59 @@ async function loadQuestionBank(){const root=$("#questionBankList");root.textCon
 $("#refreshBank").addEventListener("click",loadQuestionBank);
 $("#closeSavedPreview").addEventListener("click",()=>$("#savedQuestionPanel").classList.add("hidden"));
 
+
+function normalizeQuestionText(value){
+  return String(value||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+}
+$("#bulkUploadForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const file=$("#bulkJsonFile").files[0],msg=$("#bulkUploadMessage"),btn=$("#bulkUploadBtn");
+  if(!file){msg.textContent="Please select a JSON file.";return;}
+  if(file.size>2*1024*1024){msg.textContent="File is larger than 2 MB. Please upload a smaller JSON file.";return;}
+  btn.disabled=true;msg.textContent="Reading and validating JSON…";
+  try{
+    const payload=JSON.parse(await file.text());
+    const {className,subject,chapter,questions}=payload||{};
+    if(!["10","11","12"].includes(String(className)))throw new Error("className must be 10, 11 or 12.");
+    if(typeof subject!=="string"||!subject.trim())throw new Error("A valid subject is required.");
+    if(typeof chapter!=="string"||!chapter.trim())throw new Error("A valid chapter is required.");
+    if(!Array.isArray(questions)||questions.length===0)throw new Error("questions must be a non-empty array.");
+    const localSeen=new Set();
+    for(let i=0;i<questions.length;i++){
+      const q=questions[i],n=i+1;
+      if(!q||typeof q.question!=="string"||!q.question.trim())throw new Error(`Question ${n}: question text is missing.`);
+      const key=normalizeQuestionText(q.question);
+      if(localSeen.has(key))throw new Error(`Question ${n}: duplicate question text exists inside this JSON file.`);
+      localSeen.add(key);
+      if(!q.options||!["A","B","C","D"].every(k=>typeof q.options[k]==="string"&&q.options[k].trim()))throw new Error(`Question ${n}: all four options A, B, C and D are required.`);
+      if(!["A","B","C","D"].includes(String(q.correctAnswer).toUpperCase()))throw new Error(`Question ${n}: correctAnswer must be A, B, C or D.`);
+      if(typeof q.explanation!=="string"||!q.explanation.trim())throw new Error(`Question ${n}: explanation is required.`);
+    }
+    msg.textContent="Checking existing question bank for duplicates…";
+    const existing=await getDocs(collection(db,"questionBank"));
+    const targetClass=String(className),targetSubject=subject.trim().toLowerCase(),targetChapter=chapter.trim().toLowerCase();
+    const existingTexts=new Set();
+    existing.forEach(d=>{
+      const v=d.data();
+      if(String(v.className)===targetClass&&String(v.subject||"").trim().toLowerCase()===targetSubject&&String(v.chapter||"").trim().toLowerCase()===targetChapter){
+        (v.questions||[]).forEach(q=>existingTexts.add(normalizeQuestionText(q.question)));
+      }
+    });
+    const duplicate=questions.findIndex(q=>existingTexts.has(normalizeQuestionText(q.question)));
+    if(duplicate>=0)throw new Error(`Duplicate question already exists in this class, subject and chapter (Question ${duplicate+1}). No data was uploaded.`);
+    await addDoc(collection(db,"questionBank"),{
+      className:targetClass,subject:subject.trim(),chapter:chapter.trim(),questions,
+      createdBy:auth.currentUser.uid,createdAt:serverTimestamp(),status:"draft"
+    });
+    msg.textContent=`Success! ${questions.length} questions uploaded as a draft.`;
+    $("#bulkJsonFile").value="";
+    await loadQuestionBank();
+  }catch(err){
+    console.error("Bulk upload error:",err);
+    msg.textContent=err instanceof SyntaxError?"Invalid JSON file. Please check the JSON syntax.":(err.message||"Upload failed.");
+  }finally{btn.disabled=false;}
+});
+
 $("#generatorForm").addEventListener("submit",async e=>{e.preventDefault();const user=auth.currentUser;if(!user)return;const className=$("#className").value,subject=$("#subject").value.trim(),chapter=$("#chapter").value.trim(),count=Number($("#count").value);if(WORKER_URL.startsWith("REPLACE_")){$("#generatorMessage").textContent="First add your exact Cloudflare Worker URL in app.js.";return;}$("#generateBtn").disabled=true;$("#generatorMessage").textContent="Gemini is preparing your questions…";try{const token=await user.getIdToken(true),res=await fetch(WORKER_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${token}`},body:JSON.stringify({className,subject,chapter,count})}),data=await res.json();if(!res.ok)throw new Error(data.details||data.error||"Generation failed.");if(!Array.isArray(data.questions)||data.questions.length!==count)throw new Error("Unexpected question count.");generatedSet={className,subject,chapter,questions:data.questions};$("#generatedMeta").textContent=`Class ${className} • ${subject} • ${chapter} • ${count} questions`;renderPreview(data.questions);$("#generatedPanel").classList.remove("hidden");$("#generatorMessage").textContent="Generated. Review before saving.";}catch(err){$("#generatorMessage").textContent=err.message||"Generation failed.";}finally{$("#generateBtn").disabled=false;}});
 function renderPreview(qs){const root=$("#questionPreview");root.innerHTML="";qs.forEach((q,i)=>{const a=document.createElement("article");a.className="question";const b=document.createElement("b");b.textContent=`Q${i+1}. ${q.question||""}`;const ol=document.createElement("ol");["A","B","C","D"].forEach(k=>{const li=document.createElement("li");li.textContent=`${k}. ${q.options?.[k]||""}`;ol.append(li);});const p=document.createElement("p");p.className="answer";p.textContent=`Correct: ${q.correctAnswer||"?"} — ${q.explanation||""}`;a.append(b,ol,p);root.append(a);});}
 $("#saveQuestions").addEventListener("click",async()=>{if(!generatedSet)return;const btn=$("#saveQuestions");btn.disabled=true;try{await addDoc(collection(db,"questionBank"),{...generatedSet,createdBy:auth.currentUser.uid,createdAt:serverTimestamp(),status:"draft"});$("#generatorMessage").textContent="Saved to Question Bank as draft." ;$("#generatedPanel").classList.add("hidden");generatedSet=null;await loadQuestionBank();}catch(e){$("#generatorMessage").textContent="Save failed. Publish the updated Firestore rules first.";}finally{btn.disabled=false;}});

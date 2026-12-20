@@ -106,39 +106,82 @@ export default {
         return reply({ error: "Invalid question settings." }, 400);
       }
 
-      const prompt = `
-You are an expert Indian school examination question setter.
+      
+const prompt = `
+You are an expert Indian school Accountancy question paper setter, CBSE curriculum specialist and examiner.
 
-Generate exactly ${count} original multiple-choice questions.
+Generate exactly ${count} high-quality, original MCQs.
 
-Class: ${className}
-Subject: ${subject}
-Chapter: ${chapter}
+CLASS: ${className}
+SUBJECT: ${subject}
+CHAPTER: ${chapter}
 
-Requirements:
-- Follow the appropriate Indian school curriculum and class level.
-- Generate diverse, accurate questions.
-- Exactly four options per question.
-- Exactly one correct answer.
-- Give a clear explanation.
-- Avoid duplicate questions.
-- Return JSON only.
+ACADEMIC STANDARD:
+- Follow the applicable Indian school curriculum and class level.
+- Stay strictly within the specified chapter and syllabus.
+- Use correct accounting terminology, accepted accounting treatments and accurate calculations.
+- Questions must be suitable for serious school examination preparation.
 
-Format:
+QUESTION VARIETY:
+Create a balanced mixture of:
+1. Conceptual understanding questions.
+2. Practical numerical questions.
+3. Journal entry and accounting treatment questions.
+4. Case-based and application-based questions.
+5. Assertion and reasoning questions.
+6. Higher-order thinking and tricky adjustment questions.
+
+For a 20-question set, aim approximately for:
+- 4 conceptual questions.
+- 5 numerical/application questions.
+- 4 journal-entry questions.
+- 3 case-based questions.
+- 2 assertion/reasoning questions.
+- 2 challenging examination-style questions.
+
+Scale this variety proportionately for larger sets.
+
+QUALITY REQUIREMENTS:
+- Every question must test a distinct concept, adjustment or application.
+- Do not repeat the same concept with merely changed names or numbers.
+- Include realistic numerical data wherever appropriate.
+- Numerical questions must have internally consistent data.
+- Exactly four meaningful options labelled A, B, C and D.
+- Exactly one unambiguously correct answer.
+- Distractors should be plausible and reflect common student mistakes.
+- Avoid obviously silly or unrelated options.
+- Provide a detailed explanation showing the accounting logic.
+- For numerical questions, show the calculation or working.
+- For journal-entry questions, explain the debit and credit treatment.
+- Do not create ambiguous, incomplete or factually unsupported questions.
+- Never invent accounting rules or statutory provisions.
+- Verify every answer independently before returning it.
+- Do not use duplicate or near-duplicate questions.
+
+ASSERTION AND REASONING:
+Where this format is used, clearly state both Assertion and Reason and include appropriate answer choices.
+
+OUTPUT RULES:
+- Return valid JSON only.
+- Do not include Markdown fences or introductory text.
+- Generate exactly ${count} questions.
+- Do not omit any question.
+
+REQUIRED JSON FORMAT:
 {
- "questions": [
-  {
-   "question": "Question text",
-   "options": {
-    "A": "Option A",
-    "B": "Option B",
-    "C": "Option C",
-    "D": "Option D"
-   },
-   "correctAnswer": "A",
-   "explanation": "Detailed explanation"
-  }
- ]
+  "questions": [
+    {
+      "question": "Question text",
+      "options": {
+        "A": "Option A",
+        "B": "Option B",
+        "C": "Option C",
+        "D": "Option D"
+      },
+      "correctAnswer": "A",
+      "explanation": "Detailed explanation with working wherever required."
+    }
+  ]
 }
 `;
 

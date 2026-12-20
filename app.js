@@ -327,15 +327,60 @@ async function loadStudentPerformance(){
   try{
     const [mine,board]=await Promise.all([callWorker("my-performance"),callWorker("leaderboard")]);
     root.innerHTML="";
+    const ranking=Array.isArray(board.leaderboard)?board.leaderboard:[];
+    const myRank=ranking.findIndex(x=>x.uid===auth.currentUser.uid)+1;
     const stats=document.createElement("div");stats.className="performance-stats";
-    [[mine.attempts.length,"Tests completed"],[`${mine.averagePercent}%`,"Overall average"],[board.leaderboard.findIndex(x=>x.uid===auth.currentUser.uid)+1||"—","Global rank"]].forEach(([v,l])=>{const c=document.createElement("div");c.className="performance-stat";const b=document.createElement("b");b.textContent=v;const s=document.createElement("span");s.textContent=l;c.append(b,s);stats.append(c);});
+    [[mine.attempts.length,"Tests completed"],[`${mine.averagePercent}%`,"Overall average"],[myRank||"—","Global rank"]].forEach(([v,l])=>{const c=document.createElement("div");c.className="performance-stat";const b=document.createElement("b");b.textContent=v;const label=document.createElement("span");label.textContent=l;c.append(b,label);stats.append(c);});
     root.append(stats);
-    const h=document.createElement("h3");h.textContent="Chapter-wise performance";root.append(h);
+    const chapterTitle=document.createElement("h3");chapterTitle.textContent="Chapter-wise performance";root.append(chapterTitle);
     if(!mine.chapters.length){const p=document.createElement("p");p.className="muted small";p.textContent="Complete a test to see your chapter performance.";root.append(p);}
     mine.chapters.forEach(x=>{const p=document.createElement("p");p.className="performance-line";p.textContent=`${x.chapter}: ${x.correct}/${x.total} (${x.percent}%) • ${x.tests} tests`;root.append(p);});
-    const lb=document.createElement("h3");lb.textContent="Global Leaderboard";root.append(lb);
-    if(!board.leaderboard.length){const p=document.createElement("p");p.className="muted small";p.textContent="Complete at least 3 tests to qualify for the leaderboard.";root.append(p);}
-    board.leaderboard.slice(0,20).forEach((x,i)=>{const p=document.createElement("p");p.className="performance-line";p.textContent=`${i+1}. ${x.fullName} • Class ${x.className} • ${x.percent}% • ${x.tests} tests`;root.append(p);});
+
+    const section=document.createElement("section");section.className="chess-leaderboard";
+    const heading=document.createElement("div");heading.className="chess-lb-heading";
+    const crown=document.createElement("div");crown.className="chess-lb-crown";crown.textContent="♛";
+    const title=document.createElement("h2");title.textContent="GLOBAL LEADERBOARD";
+    const subtitle=document.createElement("p");subtitle.textContent="Top performers across all classes";
+    const session=document.createElement("span");session.className="chess-session-pill";session.textContent="SESSION 2026–27";
+    heading.append(crown,title,subtitle,session);section.append(heading);
+    if(!ranking.length){const empty=document.createElement("p");empty.className="chess-empty";empty.textContent="Complete at least 3 tests to qualify for the leaderboard.";section.append(empty);}
+    else{
+      const podium=document.createElement("div");podium.className="chess-podium";
+      const podiumOrder=[{rank:2,cls:"silver",piece:"♜"},{rank:1,cls:"gold",piece:"♚"},{rank:3,cls:"bronze",piece:"♝"}];
+      podiumOrder.forEach(slot=>{
+        const student=ranking[slot.rank-1];if(!student)return;
+        const card=document.createElement("article");card.className=`chess-podium-card ${slot.cls}${student.uid===auth.currentUser.uid?" is-me":""}`;
+        const piece=document.createElement("div");piece.className="chess-piece";piece.textContent=slot.piece;
+        const medal=document.createElement("div");medal.className="chess-medal";medal.textContent=String(slot.rank);
+        const name=document.createElement("h3");name.textContent=student.fullName||"Student";
+        const cls=document.createElement("span");cls.className="chess-class";cls.textContent=`Class ${student.className}`;
+        const score=document.createElement("strong");score.className="chess-score";score.textContent=`${student.percent}%`;
+        const avg=document.createElement("span");avg.className="chess-average-label";avg.textContent="Average score";
+        const tests=document.createElement("span");tests.className="chess-tests";tests.textContent=`${student.tests} tests`;
+        card.append(piece,medal,name,cls,score,avg,tests);podium.append(card);
+      });
+      section.append(podium);
+      const tableWrap=document.createElement("div");tableWrap.className="chess-ranking-wrap";
+      const table=document.createElement("table");table.className="chess-ranking-table";
+      const thead=document.createElement("thead"),trh=document.createElement("tr");
+      ["Rank","Student","Class","Tests","Average score"].forEach(t=>{const th=document.createElement("th");th.textContent=t;trh.append(th);});thead.append(trh);table.append(thead);
+      const tbody=document.createElement("tbody");
+      ranking.slice(0,20).forEach((student,i)=>{
+        const tr=document.createElement("tr");if(student.uid===auth.currentUser.uid)tr.className="is-me";
+        const rank=document.createElement("td");rank.className="chess-rank-cell";rank.textContent=i<3?["♛ 1","♜ 2","♝ 3"][i]:String(i+1);
+        const studentCell=document.createElement("td");studentCell.className="chess-student-cell";
+        const avatar=document.createElement("span");avatar.className="chess-avatar";avatar.textContent=(student.fullName||"S").trim().charAt(0).toUpperCase();
+        const studentName=document.createElement("strong");studentName.textContent=student.fullName||"Student";studentCell.append(avatar,studentName);
+        const classCell=document.createElement("td");classCell.textContent=`Class ${student.className}`;
+        const testsCell=document.createElement("td");testsCell.textContent=student.tests;
+        const scoreCell=document.createElement("td");scoreCell.className="chess-score-cell";
+        const pct=document.createElement("strong");pct.textContent=`${student.percent}%`;
+        const bar=document.createElement("div");bar.className="chess-progress";const fill=document.createElement("span");fill.style.width=`${Math.max(0,Math.min(100,Number(student.percent)||0))}%`;bar.append(fill);scoreCell.append(pct,bar);
+        tr.append(rank,studentCell,classCell,testsCell,scoreCell);tbody.append(tr);
+      });
+      table.append(tbody);tableWrap.append(table);section.append(tableWrap);
+    }
+    root.append(section);
   }catch(e){root.textContent=`Performance data unavailable: ${e.message}`;}
 }
 

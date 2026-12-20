@@ -46,3 +46,38 @@
 .performance-content h3{margin:12px 0 2px}
 .message.success{color:#55d9a7}.message.error{color:#ff8b8b}
 @media(max-width:600px){.performance-stats{grid-template-columns:1fr 1fr}.performance-stat:last-child{grid-column:1/-1}}
+
+
+/* Chess grandmaster leaderboard theme */
+.chess-leaderboard{position:relative;overflow:hidden;margin-top:18px;padding:24px 18px 18px;border:1px solid rgba(213,166,65,.3);border-radius:22px;background:radial-gradient(ellipse at 50% 0%,rgba(146,99,25,.17),transparent 45%),linear-gradient(160deg,#081525 0%,#030a14 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 18px 48px rgba(0,0,0,.24)}
+.chess-leaderboard:before{content:"♚";position:absolute;left:-18px;top:85px;font-size:180px;line-height:1;color:rgba(211,170,93,.055);pointer-events:none}
+.chess-lb-heading{position:relative;text-align:center;margin:0 auto 22px;z-index:1}
+.chess-lb-crown{font-size:34px;color:#f3c75d;text-shadow:0 0 22px rgba(245,190,60,.55);line-height:1.1}
+.chess-lb-heading h2{margin:5px 0 3px;color:#f4d38a;font-family:Georgia,serif;letter-spacing:.12em;font-size:clamp(19px,3vw,29px)}
+.chess-lb-heading p{margin:0 0 10px;color:#c1cad8;font-size:14px}
+.chess-session-pill{display:inline-block;padding:6px 15px;border:1px solid rgba(222,171,66,.55);border-radius:99px;color:#f5d58f;background:rgba(129,86,18,.16);font-size:11px;letter-spacing:.1em}
+.chess-podium{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:center;gap:12px;max-width:760px;margin:22px auto 26px;min-height:230px}
+.chess-podium-card{position:relative;display:flex;flex:1;min-width:0;max-width:220px;flex-direction:column;align-items:center;text-align:center;padding:18px 10px 14px;border:1px solid;border-radius:18px 18px 8px 8px;background:linear-gradient(180deg,rgba(29,46,65,.92),rgba(7,17,29,.98));box-shadow:0 12px 35px rgba(0,0,0,.35)}
+.chess-podium-card.gold{order:2;min-height:225px;border-color:#e9b93e;box-shadow:0 0 28px rgba(237,183,55,.2),inset 0 0 28px rgba(237,183,55,.08);background:linear-gradient(180deg,rgba(105,75,23,.58),rgba(9,17,27,.98))}
+.chess-podium-card.silver{order:1;min-height:190px;border-color:#9aaec2;box-shadow:0 0 22px rgba(177,199,220,.12)}
+.chess-podium-card.bronze{order:3;min-height:176px;border-color:#b77a4b;box-shadow:0 0 22px rgba(199,126,65,.12)}
+.chess-podium-card.is-me{outline:2px solid #38cbe6;outline-offset:3px}
+.chess-piece{font-size:48px;line-height:1.05;color:#f2d18a;text-shadow:0 0 18px currentColor}
+.silver .chess-piece{color:#dce7f1}.bronze .chess-piece{color:#d99b69}
+.chess-medal{display:grid;place-items:center;width:30px;height:30px;margin:5px 0 8px;border-radius:50%;font-weight:900;color:#fff;background:rgba(255,255,255,.12);border:1px solid currentColor}
+.gold .chess-medal{color:#ffda72}.silver .chess-medal{color:#dce7f1}.bronze .chess-medal{color:#e5a575}
+.chess-podium-card h3{max-width:100%;overflow-wrap:anywhere;margin:2px 0 7px;color:#f5f7fb;font-size:14px}
+.chess-class{padding:3px 9px;border:1px solid rgba(255,255,255,.18);border-radius:99px;color:#d2dbe7;font-size:11px}
+.gold .chess-class{border-color:rgba(240,195,81,.5);color:#f5d78f}
+.chess-score{margin-top:11px;color:#f6d174;font-size:27px;line-height:1}
+.silver .chess-score{color:#dce7f1}.bronze .chess-score{color:#e5a575}
+.chess-average-label{margin-top:4px;color:#aeb9c9;font-size:11px}.chess-tests{margin-top:9px;padding-top:8px;width:100%;border-top:1px solid rgba(255,255,255,.1);color:#c7d0dc;font-size:11px}
+.chess-ranking-wrap{position:relative;z-index:1;overflow-x:auto;border:1px solid rgba(104,150,190,.24);border-radius:14px;background:rgba(3,11,20,.72)}
+.chess-ranking-table{width:100%;min-width:520px;border-collapse:collapse;text-align:left}
+.chess-ranking-table th{padding:13px 12px;color:#aebbd0;font-size:11px;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid rgba(255,255,255,.1)}
+.chess-ranking-table td{padding:12px;color:#edf2f8;border-bottom:1px solid rgba(255,255,255,.055);font-size:13px}
+.chess-ranking-table tbody tr:last-child td{border-bottom:0}.chess-ranking-table tbody tr:nth-child(even){background:rgba(255,255,255,.025)}.chess-ranking-table tr.is-me{background:rgba(26,171,201,.1)}
+.chess-rank-cell{font-weight:800;color:#f0c45f;white-space:nowrap}.chess-student-cell{display:flex;align-items:center;gap:9px;min-width:150px}.chess-avatar{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:linear-gradient(145deg,#263d53,#111d2a);color:#f3d58e;font-weight:800}
+.chess-score-cell{min-width:140px}.chess-score-cell strong{display:block;margin-bottom:6px;color:#f4d68e}.chess-progress{height:7px;overflow:hidden;border-radius:99px;background:#18283a}.chess-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#11c9df,#e9bb4d);box-shadow:0 0 10px rgba(42,199,222,.35)}
+.chess-empty{padding:20px;text-align:center;color:#c3cedb;border:1px dashed rgba(220,180,90,.3);border-radius:12px}
+@media(max-width:600px){.chess-leaderboard{padding:18px 10px}.chess-podium{gap:6px;min-height:190px}.chess-podium-card{padding:12px 5px 10px}.chess-podium-card.gold{min-height:190px}.chess-podium-card.silver{min-height:164px}.chess-podium-card.bronze{min-height:150px}.chess-piece{font-size:34px}.chess-podium-card h3{font-size:11px}.chess-score{font-size:21px}.chess-tests,.chess-average-label{font-size:10px}.chess-lb-heading h2{letter-spacing:.06em}}

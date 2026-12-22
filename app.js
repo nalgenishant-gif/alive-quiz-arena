@@ -162,7 +162,7 @@ function renderStudentPractice(set,questionSetId){
 
   activeQuiz={
     set, questionSetId, questions, index:0, answers:Array(questions.length).fill(null),
-    remaining:40, deadline:0, hiddenAt:0, finished:false
+    remaining:60, deadline:0, hiddenAt:0, finished:false
   };
 
   const heading=document.createElement("h2");

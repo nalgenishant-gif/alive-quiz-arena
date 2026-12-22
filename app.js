@@ -229,7 +229,7 @@ function renderStudentPractice(set,questionSetId){
   function renderCurrentQuestion(){
     if(!activeQuiz||activeQuiz.finished)return;
     const i=activeQuiz.index,q=activeQuiz.questions[i];
-    activeQuiz.remaining=40;
+    activeQuiz.remaining=60;
     root.dataset.questionNumber=String(i+1);
     progress.textContent=`♟  MOVE ${String(i+1).padStart(2,"0")} / ${String(activeQuiz.questions.length).padStart(2,"0")}`;
     progressFill.style.width=`${((i+1)/activeQuiz.questions.length)*100}%`;
